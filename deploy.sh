@@ -6,4 +6,4 @@ git pull --ff-only
 docker compose up -d --build
 docker image prune -f
 sleep 8
-curl -fsS "https://${DOMAIN}/swagger/v1/swagger.json" > /dev/null && echo "OK: https://${DOMAIN}" || echo "Chua len HTTPS, xem: docker compose logs"
+curl -fsS "https://${DOMAIN}/health" > /dev/null && echo "OK: https://${DOMAIN}" || echo "Chua len HTTPS, xem: docker compose logs"

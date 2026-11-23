@@ -20,6 +20,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddMemoryCache();
 builder.Services.Configure<NetOps.Api.Services.MonitoringOptions>(builder.Configuration.GetSection("Monitoring"));
 builder.Services.AddSingleton<NetOps.Api.Services.ServerMonitor>();
+builder.Services.AddSingleton<NetOps.Api.Services.DockerManager>();
 
 // Gửi email OTP (Gmail SMTP) + tạo/kiểm tra mã xác minh
 builder.Services.Configure<NetOps.Api.Services.SmtpOptions>(builder.Configuration.GetSection("Smtp"));
@@ -56,18 +57,20 @@ using (var scope = app.Services.CreateScope())
 }
 
 // 3. CẤU HÌNH HTTP PIPELINE
-// Đưa Swagger ra ngoài để chắc chắn nó luôn chạy không bị phụ thuộc vào biến môi trường
-app.UseSwagger();
-app.UseSwaggerUI(c =>
-{
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "NetOps API V1");
-    c.RoutePrefix = string.Empty; // Đưa giao diện Swagger ra ngay trang chủ (http://localhost:5146/)
-});
-
+// Swagger chỉ bật khi phát triển (production không lộ danh sách API)
 if (app.Environment.IsDevelopment())
 {
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "NetOps API V1");
+        c.RoutePrefix = string.Empty; // Swagger ở trang chủ (http://localhost:5146/)
+    });
     app.MapOpenApi();
 }
+
+// Endpoint kiểm tra sống (deploy.sh dùng)
+app.MapGet("/health", () => Results.Ok("ok"));
 
 // HTTPS do Caddy xử lý ở phía trước, nên không redirect trong app
 
@@ -78,30 +81,5 @@ app.UseAuthorization();
 // Map các Controller vào app
 app.MapControllers();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
 // 4. LỆNH CHẠY KHỞI ĐỘNG SERVER
 app.Run();
-
-// 5. KHAI BÁO CLASS/RECORD
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
