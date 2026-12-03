@@ -349,6 +349,7 @@
                         style="@style/T.Med"
                         android:textSize="13sp"
                         android:textColor="@color/muted"
+                        android:id="@+id/dbt_last_lbl"
                         android:text="Last backup" />
                     <TextView
                         android:id="@+id/dbt_last"
@@ -376,6 +377,7 @@
                         style="@style/T.Med"
                         android:textSize="13sp"
                         android:textColor="@color/muted"
+                        android:id="@+id/dbt_rep_lbl"
                         android:text="Replicas" />
                     <TextView
                         android:id="@+id/dbt_rep"

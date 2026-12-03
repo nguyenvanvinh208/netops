@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using NetOps.Api.Services;
 
 namespace NetOps.Api.Controllers
@@ -11,79 +12,34 @@ namespace NetOps.Api.Controllers
     public class HomeController : ControllerBase
     {
         private readonly ServerMonitor _monitor;
+        private readonly MonitorState _state;
         private readonly IMemoryCache _cache;
+        private readonly HealingOptions _o;
 
-        public HomeController(ServerMonitor monitor, IMemoryCache cache)
+        public HomeController(ServerMonitor monitor, MonitorState state, IMemoryCache cache, IOptions<HealingOptions> o)
         {
             _monitor = monitor;
+            _state = state;
             _cache = cache;
+            _o = o.Value;
         }
 
-        // GET: api/Home/overview  (số liệu thật đo từ các server, cache 5 giây)
+        // GET: api/Home/overview
+        // Lấy số liệu mới nhất do MonitorWorker đo sẵn; nếu worker chưa chạy kịp thì tự đo (cache 5 giây).
         [HttpGet("overview")]
         public async Task<IActionResult> GetOverview()
         {
+            if (_state.IsFresh(_o.IntervalSeconds * 2 + 10))
+                return Ok(OverviewBuilder.Build(_state.All(), _o));
+
             var data = await _cache.GetOrCreateAsync("overview", async entry =>
             {
                 entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(5);
-                return await BuildAsync();
+                var snaps = await _monitor.CollectAllAsync();
+                _state.Set(snaps);
+                return OverviewBuilder.Build(snaps, _o);
             });
             return Ok(data);
-        }
-
-        private async Task<object> BuildAsync()
-        {
-            var entries = _monitor.Servers;
-            var snaps = await Task.WhenAll(entries.Select((e, i) => _monitor.CollectAsync(i + 1, e)));
-
-            var servers = snaps.Select(s => new
-            {
-                id = s.Id,
-                name = s.Name,
-                ipAddress = s.Host,
-                status = s.Online ? "Running" : "Offline",
-                cpu = Math.Round(s.Cpu),
-                ram = Math.Round(s.Ram),
-                disk = Math.Round(s.Disk),
-                uptime = s.UptimeSeconds
-            }).ToList();
-
-            int cid = 0;
-            var containers = snaps.SelectMany(s => s.Containers.Select(c => new
-            {
-                id = ++cid,
-                name = c.Name,
-                image = c.Image,
-                status = c.Status,
-                serverId = s.Id,
-                cpu = Math.Round(c.Cpu, 1)
-            })).ToList();
-
-            var attention = new List<object>();
-            foreach (var s in snaps)
-            {
-                if (!s.Online)
-                {
-                    attention.Add(new { title = $"{s.Name} offline", sub = $"{s.Host} · không kết nối được SSH", severity = "critical", serverId = s.Id });
-                    continue;
-                }
-                if (s.Cpu >= 85) attention.Add(new { title = $"CPU cao trên {s.Name}", sub = $"CPU {Math.Round(s.Cpu)}%", severity = "critical", serverId = s.Id });
-                if (s.Ram >= 90) attention.Add(new { title = $"RAM cao trên {s.Name}", sub = $"RAM {Math.Round(s.Ram)}%", severity = "critical", serverId = s.Id });
-                if (s.Disk >= 90) attention.Add(new { title = $"Ổ đĩa gần đầy trên {s.Name}", sub = $"Disk {Math.Round(s.Disk)}%", severity = "critical", serverId = s.Id });
-                foreach (var c in s.Containers.Where(c => c.Status != "Running"))
-                    attention.Add(new { title = $"Container {c.Name} đã dừng", sub = $"{s.Name} · {c.Image}", severity = "warning", serverId = s.Id });
-            }
-
-            return new
-            {
-                totalServers = servers.Count,
-                totalContainers = containers.Count,
-                alerts = attention.Count,
-                servers,
-                containers,
-                attention,
-                updatedAt = DateTime.UtcNow
-            };
         }
     }
 }

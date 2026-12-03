@@ -68,6 +68,7 @@
             style="@style/T.Semi"
             android:textSize="11sp"
             android:textColor="@color/green"
+            android:id="@+id/tm_live"
             android:text="● LIVE" />
     </LinearLayout>
     <LinearLayout

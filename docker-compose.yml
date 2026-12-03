@@ -10,8 +10,24 @@ services:
       Logging__LogLevel__Microsoft.AspNetCore.Hosting.Diagnostics: Information
       Monitoring__Servers__0__Name: ${SERVER1_NAME:-netops-server1}
       Monitoring__Servers__0__Host: ${SERVER1_HOST}
+      Monitoring__Servers__0__User: ${SERVER1_USER:-azureuser}
       Monitoring__Servers__1__Name: ${SERVER2_NAME:-netops-server2}
       Monitoring__Servers__1__Host: ${SERVER2_HOST}
+      Monitoring__Servers__1__User: ${SERVER2_USER:-azureuser}
+      # Backup lên Azure Blob: SAS URL của container "backups" (để trống = lưu trên ổ đĩa Server 2)
+      Backup__BlobSasUrl: ${BACKUP_BLOB_SAS_URL:-}
+      Backup__Databases__0__Container: ${PG_CONTAINER:-postgres}
+      Backup__Databases__0__Database: ${PG_DATABASE:-NetOpsDb}
+      Backup__Databases__1__Container: ${MSSQL_CONTAINER:-sql-server}
+      Backup__Databases__1__Database: ${MSSQL_DATABASE:-NetOpsDemo}
+      Backup__Databases__1__Password: ${MSSQL_SA_PASSWORD:-}
+      # Azure Container Registry (để trống = màn Images đọc image có trên server)
+      Registry__LoginServer: ${ACR_LOGIN_SERVER:-}
+      Registry__Username: ${ACR_USERNAME:-}
+      Registry__Password: ${ACR_PASSWORD:-}
+      # Admin đầu tiên (chỉ tạo khi bảng Users đang trống)
+      Seed__AdminEmail: ${ADMIN_EMAIL:-}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:-}
     volumes:
       - ${SSH_KEY_PATH:-/home/azureuser/.ssh/netops_monitor}:/run/secrets/netops_ssh_key:ro
 

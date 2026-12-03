@@ -21,6 +21,11 @@ public final class Session {
     public static volatile String refreshToken;   // đổi lấy JWT mới, sống 60 ngày
     public static volatile String email;
     public static volatile Models.Overview overview;
+    public static volatile Models.Profile profile;      // hồ sơ + vai trò (Admin/Operator/Viewer)
+
+    /** Vai trò hiện tại: Viewer chỉ được xem, không bấm Start/Stop/Backup... */
+    public static boolean canOperate() { return profile == null || !"Viewer".equalsIgnoreCase(profile.role); }
+    public static boolean isAdmin() { return profile != null && "Admin".equalsIgnoreCase(profile.role); }
 
     // Dữ liệu tạm giữa các màn hình đăng ký / quên mật khẩu (không lưu xuống máy)
     public static String pendingEmail;
@@ -81,6 +86,8 @@ public final class Session {
     /** Đăng xuất: báo server thu hồi phiên rồi xóa dữ liệu trong máy. */
     public static void logout() {
         String rt = refreshToken;
+        Realtime.get().stop();
+        profile = null;
         clear();
         if (rt == null) return;
         ApiClient.plain().logout(new AuthModels.RefreshRequest(rt)).enqueue(new Callback<AuthModels.Msg>() {

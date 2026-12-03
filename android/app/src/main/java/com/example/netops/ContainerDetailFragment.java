@@ -4,45 +4,85 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.example.netops.net.ApiClient;
+import com.example.netops.net.AuthModels;
+import com.example.netops.net.Models;
+import com.example.netops.net.Session;
+
+/** Chi tiet 1 container: GET api/Containers/{server}/{name} (docker inspect + so do moi nhat). arg = "serverId/name". */
 public class ContainerDetailFragment extends BaseFragment {
-    private Data.CInfo c;
+    private int serverId = 1;
+    private String name = "";
+    private Models.ContainerDetail d;
 
     @Override protected int layout() { return R.layout.fragment_container; }
 
+    /** "2/postgres" -> {2, "postgres"} */
+    static Object[] parseArg(String a) {
+        if (a == null || !a.contains("/")) return new Object[]{1, a == null ? "" : a};
+        int i = a.indexOf('/');
+        int sid;
+        try { sid = Integer.parseInt(a.substring(0, i)); } catch (NumberFormatException e) { sid = 1; }
+        return new Object[]{sid, a.substring(i + 1)};
+    }
+
     @Override protected void init() {
-        c = Data.cinfo(arg());
-        ((TextView) v(R.id.hdr_title)).setText(c.name);
-        ((TextView) v(R.id.hdr_sub)).setText(c.id + " \u00b7 Server " + c.server);
-        tap(R.id.cd_copy, () -> { UI.copy(requireContext(), c.digest); Store.say("Digest copied"); });
-        tap(R.id.cd_ssh, () -> nav().go("terminal", c.id));
-        render();
+        Object[] p = parseArg(arg());
+        serverId = (Integer) p[0];
+        name = (String) p[1];
+        Models.ContainerItem cached = Store.findContainer(serverId, name);
+        ((TextView) v(R.id.hdr_title)).setText(Data.prettyName(name, cached != null ? cached.image : null));
+        ((TextView) v(R.id.hdr_sub)).setText(name + " · " + (cached != null ? cached.serverName : "Server " + serverId));
+        tap(R.id.cd_copy, () -> { if (d != null && d.imageId != null) { UI.copy(requireContext(), d.imageId); Store.say("Digest copied"); } });
+        tap(R.id.cd_ssh, () -> nav().go("terminal", serverId + "/" + name));
+        tap(R.id.cd_policy, this::toggleHeal);
+        load();
+        listen("container", x -> load());
+        listen("healing", x -> load());
+        every(Store.pollMs() * 2, this::load);
+    }
+
+    private void load() {
+        Net.call(this, ApiClient.get().container(serverId, name), (Models.ContainerDetail r) -> {
+            if (r == null) return;
+            d = r;
+            render();
+        }, (code, msg) -> {
+            Store.say(code == 404 ? "Container không còn tồn tại" : msg);
+            if (code == 404) nav().back();
+        });
     }
 
     private void render() {
-        Object[] st = ContainerUi.statusOf(c.id);
+        Object[] st = ContainerUi.statusOf(d.status, d.health, d.cpu, d.mem);
         int col = (Integer) st[1];
         boolean up = (Boolean) st[2];
         TextView chip = v(R.id.cd_status);
         chip.setText((String) st[0]);
         chip.setTextColor(col);
         chip.setBackground(UI.rect(UI.alpha(col, 0.14f), 0, 0, 99));
+        ((TextView) v(R.id.hdr_title)).setText(Data.prettyName(d.name, d.image));
+        ((TextView) v(R.id.hdr_sub)).setText(d.name + " · " + d.serverName);
 
-        int cpu = up ? c.cpu : 0, ram = up ? c.ram : 0;
-        ((RingView) v(R.id.cd_cpu_ring)).setProgress(cpu / 100f);
-        ((RingView) v(R.id.cd_ram_ring)).setProgress(ram / 100f);
+        int cpu = up ? (int) Math.round(d.cpu) : 0, ram = up ? (int) Math.round(d.mem) : 0;
+        ((RingView) v(R.id.cd_cpu_ring)).setProgress(Math.min(1f, cpu / 100f));
+        ((RingView) v(R.id.cd_ram_ring)).setProgress(Math.min(1f, ram / 100f));
         ((TextView) v(R.id.cd_cpu_pct)).setText(cpu + "%");
         ((TextView) v(R.id.cd_ram_pct)).setText(ram + "%");
-        ((TextView) v(R.id.cd_cpu_sub)).setText(up ? c.vcpu : "\u2014");
-        ((TextView) v(R.id.cd_ram_sub)).setText(up ? c.ramGb : "\u2014");
+        ((TextView) v(R.id.cd_cpu_sub)).setText(up ? "of 1 vCPU core" : "—");
+        ((TextView) v(R.id.cd_ram_sub)).setText(up && d.memUsage != null && !d.memUsage.isEmpty() ? d.memUsage.replace(" / ", " / ") : "—");
 
-        ((TextView) v(R.id.cd_up)).setText(up ? c.up : "\u2014");
-        ((TextView) v(R.id.cd_image)).setText(c.image);
-        ((TextView) v(R.id.cd_digest)).setText(c.digest);
-        ((TextView) v(R.id.cd_policy)).setText(c.policy);
+        ((TextView) v(R.id.cd_up)).setText(up ? Fmt.uptime(d.startedAt)
+                : "exited" + (d.exitCode != null ? " (" + d.exitCode + ")" : ""));
+        ((TextView) v(R.id.cd_image)).setText(d.image != null ? d.image : "—");
+        String digest = d.imageId == null ? "—" : d.imageId.length() > 19 ? d.imageId.substring(0, 13) + "…" + d.imageId.substring(d.imageId.length() - 4) : d.imageId;
+        ((TextView) v(R.id.cd_digest)).setText(digest);
+        ((TextView) v(R.id.cd_policy)).setText((d.restartPolicy == null ? "no" : d.restartPolicy)
+                + " · auto-heal " + (d.autoHeal ? "ON" : "OFF") + (d.healCount > 0 ? " (" + d.healCount + ")" : ""));
 
         LinearLayout ports = v(R.id.cd_ports);
         ports.removeAllViews();
-        for (String p : c.ports) {
+        if (d.ports != null) for (String p : d.ports) {
             TextView t = new TextView(requireContext());
             t.setText(p);
             t.setTextSize(11);
@@ -54,12 +94,27 @@ public class ContainerDetailFragment extends BaseFragment {
             ports.addView(t);
         }
 
+        boolean can = Session.canOperate() && !d.isProtected;
         View restart = v(R.id.cd_restart), stop = v(R.id.cd_stop), start = v(R.id.cd_start);
         restart.setVisibility(up ? View.VISIBLE : View.GONE);
         stop.setVisibility(up ? View.VISIBLE : View.GONE);
         start.setVisibility(up ? View.GONE : View.VISIBLE);
-        ContainerUi.tintButton(restart, C.AMBER, true, () -> ConfirmDialog.show(act(), c.id, "restart", this::render));
-        ContainerUi.tintButton(stop, C.RED, true, () -> ConfirmDialog.show(act(), c.id, "stop", this::render));
-        ContainerUi.tintButton(start, C.GREEN, true, () -> { Store.start(c.id); Store.say(c.id + " started"); render(); });
+        String title = Data.prettyName(d.name, d.image), detail = d.name + " · " + d.image;
+        ContainerUi.tintButton(restart, C.AMBER, can, () -> ConfirmDialog.show(act(), title, d.serverName, detail, "restart",
+                () -> ContainerUi.act(this, serverId, name, "restart", this::load)));
+        ContainerUi.tintButton(stop, C.RED, can, () -> ConfirmDialog.show(act(), title, d.serverName, detail, "stop",
+                () -> ContainerUi.act(this, serverId, name, "stop", this::load)));
+        ContainerUi.tintButton(start, C.GREEN, can, () -> ContainerUi.act(this, serverId, name, "start", this::load));
+    }
+
+    /** Bam vao dong "Restart policy" de bat/tat auto-healing cho container nay. */
+    private void toggleHeal() {
+        if (d == null) return;
+        if (!Session.canOperate()) { Store.say("Vai trò Viewer chỉ được xem"); return; }
+        final boolean next = !d.autoHeal;
+        Net.call(this, ApiClient.get().setPolicy(serverId, name, new Models.PolicyRequest(next)), (AuthModels.Msg m) -> {
+            Store.say(m != null && m.message != null ? m.message : (next ? "Auto-heal ON" : "Auto-heal OFF"));
+            load();
+        });
     }
 }

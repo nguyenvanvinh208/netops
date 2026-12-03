@@ -1,7 +1,5 @@
 package com.example.netops;
 
-import static android.util.Log.v;
-
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -9,6 +7,7 @@ import android.widget.TextView;
 
 import com.example.netops.net.ApiClient;
 import com.example.netops.net.Models;
+import com.example.netops.net.Realtime;
 import com.example.netops.net.Session;
 
 import java.util.ArrayList;
@@ -19,9 +18,11 @@ import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
-/** Overview (Fleet): toàn bộ số liệu lấy từ GET api/Home/overview, tự làm mới mỗi 10 giây. */
+/**
+ * Overview (Fleet): số liệu lấy từ GET api/Home/overview, sau đó cập nhật trực tiếp qua SignalR ("metrics").
+ * Mất realtime thì tự quay về hỏi định kỳ theo "Fallback refresh rate" trong Settings.
+ */
 public class DashboardFragment extends BaseFragment {
-    private static final long REFRESH_MS = 10_000;
 
     @Override protected int layout() { return R.layout.fragment_dashboard; }
 
@@ -44,7 +45,21 @@ public class DashboardFragment extends BaseFragment {
         tap(R.id.top_all, () -> nav().tab(1));
 
         if (Session.overview != null) applyOverview(Session.overview); // hiện ngay bản gần nhất, rồi tải lại
+        Realtime.get().start();
         loadOverview();
+        listen("metrics", payload -> {
+            Models.Overview o = Realtime.get().parse(payload, Models.Overview.class);
+            if (o == null) return;
+            Session.overview = o;
+            applyOverview(o);
+        });
+        listen("alert", payload -> loadOverview());
+    }
+
+    /** Lên lịch lần hỏi tiếp theo: realtime đang chạy thì chỉ hỏi thưa (60s) để chắc chắn đồng bộ. */
+    private void scheduleNext() {
+        h.removeCallbacksAndMessages(null);
+        later(Realtime.get().isConnected() ? 60_000 : Store.pollMs(), this::loadOverview);
     }
 
     private void loadOverview() {
@@ -61,12 +76,12 @@ public class DashboardFragment extends BaseFragment {
                 } else {
                     Store.say("Không tải được Overview (" + r.code() + ")");
                 }
-                later(REFRESH_MS, DashboardFragment.this::loadOverview);
+                scheduleNext();
             }
             @Override public void onFailure(Call<Models.Overview> call, Throwable t) {
                 if (!isAdded()) return;
                 Store.say("Không kết nối được máy chủ");
-                later(REFRESH_MS, DashboardFragment.this::loadOverview);
+                scheduleNext();
             }
         });
     }
@@ -196,8 +211,8 @@ public class DashboardFragment extends BaseFragment {
                 list.addView(div, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, UI.dp(1)));
             }
             View it = UI.inflate(list, R.layout.item_top);
-            bindContainerRow(it, c, serverName(c.serverId));
-            it.setOnClickListener(x -> nav().tab(1));
+            bindContainerRow(it, c, c.name + " \u00b7 " + serverName(c.serverId));
+            it.setOnClickListener(x -> nav().go("container", c.serverId + "/" + c.name));
             list.addView(it);
             shown++;
         }
@@ -211,12 +226,10 @@ public class DashboardFragment extends BaseFragment {
 
     /** Màu và icon theo tên container (postgres, sql, còn lại là box). */
     static void bindContainerRow(View it, Models.ContainerDto c, String sub) {
-        String n = c.name == null ? "" : c.name.toLowerCase();
-        int tile = n.contains("sql") ? C.AMBER : n.contains("postgres") ? C.BLUE : C.VIOLET;
-        String icon = n.contains("sql") || n.contains("postgres") ? "db" : "box";
+        int tile = Data.tileOf(c.name, c.image);
         UI.tint(it.findViewById(R.id.tp_tile), tile, 8);
-        UI.icon((ImageView) it.findViewById(R.id.tp_icon), icon, tile);
-        ((TextView) it.findViewById(R.id.tp_name)).setText(c.name);
+        UI.icon((ImageView) it.findViewById(R.id.tp_icon), Data.iconOf(c.name, c.image), tile);
+        ((TextView) it.findViewById(R.id.tp_name)).setText(Data.prettyName(c.name, c.image));
         ((TextView) it.findViewById(R.id.tp_sub)).setText(sub);
         boolean running = "Running".equalsIgnoreCase(c.status);
         ((TextView) it.findViewById(R.id.tp_cpu)).setText(running ? Math.round(c.cpu) + "%" : "—");

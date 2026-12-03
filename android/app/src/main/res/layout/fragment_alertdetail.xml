@@ -114,6 +114,7 @@
                         style="@style/T.Semi"
                         android:textSize="11sp"
                         android:textColor="@color/red"
+                        android:id="@+id/ad_sev"
                         android:text="CRITICAL" />
                 </LinearLayout>
                 <TextView

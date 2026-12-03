@@ -125,6 +125,7 @@
                             style="@style/T.Bold"
                             android:textSize="14sp"
                             android:textColor="@color/text"
+                            android:id="@+id/im_reg_title"
                             android:text="Azure Container Registry" />
                         <TextView
                             android:layout_width="wrap_content"
@@ -132,6 +133,7 @@
                             style="@style/T.Mono"
                             android:textSize="11sp"
                             android:textColor="@color/cyan"
+                            android:id="@+id/im_reg_host"
                             android:text="netopsprod.azurecr.io" />
                     </LinearLayout>
                     <TextView
@@ -144,6 +146,7 @@
                         style="@style/T.Semi"
                         android:textSize="11sp"
                         android:textColor="@color/green"
+                        android:id="@+id/im_reg_status"
                         android:text="Online" />
                 </LinearLayout>
                 <LinearLayout
@@ -175,6 +178,7 @@
                             style="@style/T.Bold"
                             android:textSize="14sp"
                             android:textColor="@color/text"
+                            android:id="@+id/im_count"
                             android:text="3" />
                     </LinearLayout>
                     <LinearLayout
@@ -200,6 +204,7 @@
                             style="@style/T.Bold"
                             android:textSize="14sp"
                             android:textColor="@color/text"
+                            android:id="@+id/im_total"
                             android:text="1.9 GB" />
                     </LinearLayout>
                     <LinearLayout
@@ -225,6 +230,7 @@
                             style="@style/T.Bold"
                             android:textSize="14sp"
                             android:textColor="@color/text"
+                            android:id="@+id/im_synced"
                             android:text="2m ago" />
                     </LinearLayout>
                 </LinearLayout>

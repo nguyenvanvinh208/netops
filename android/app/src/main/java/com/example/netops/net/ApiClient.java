@@ -18,13 +18,35 @@ public final class ApiClient {
     public static final String BASE_URL = "https://netops-api.koreacentral.cloudapp.azure.com/";
 
     private static ApiService service, plainService;
+    private static OkHttpClient authedHttp, wsHttp;
 
-    /** Dùng cho các API cần đăng nhập: JWT hết hạn (401) thì tự đổi refresh token rồi gọi lại. */
+    /** Dùng cho các API cần đăng nhập: tự gắn JWT; JWT hết hạn (401) thì tự đổi refresh token rồi gọi lại. */
     public static synchronized ApiService get() {
-        if (service == null) service = build(new OkHttpClient.Builder()
-                .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
-                .authenticator(new TokenAuthenticator()).build());
+        if (service == null) service = build(authedClient());
         return service;
+    }
+
+    /** OkHttp có gắn JWT (dùng cho tải file backup). */
+    public static synchronized OkHttpClient authedClient() {
+        if (authedHttp == null) authedHttp = new OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS).readTimeout(180, TimeUnit.SECONDS)   // deploy (pull image) có thể lâu
+                .addInterceptor(chain -> {
+                    Request r = chain.request();
+                    String t = Session.token;
+                    if (r.header("Authorization") == null && t != null)
+                        r = r.newBuilder().header("Authorization", "Bearer " + t).build();
+                    return chain.proceed(r);
+                })
+                .authenticator(new TokenAuthenticator()).build();
+        return authedHttp;
+    }
+
+    /** OkHttp cho WebSocket (SignalR): giữ kết nối, ping 20 giây. */
+    public static synchronized OkHttpClient wsClient() {
+        if (wsHttp == null) wsHttp = new OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS)
+                .pingInterval(20, TimeUnit.SECONDS).build();
+        return wsHttp;
     }
 
     /** Không có Authenticator: dùng cho login / refresh / logout. */
@@ -39,6 +61,21 @@ public final class ApiClient {
                 .addConverterFactory(GsonConverterFactory.create()).build().create(ApiService.class);
     }
 
+    /** Lấy JWT mới bằng refresh token (gọi đồng bộ, dùng chung cho HTTP và SignalR). */
+    static boolean refreshNow() throws IOException {
+        synchronized (Session.class) {
+            String rt = Session.refreshToken;
+            if (rt == null) return false;
+            retrofit2.Response<AuthModels.Tokens> r = plain().refresh(new AuthModels.RefreshRequest(rt)).execute();
+            if (r.isSuccessful() && r.body() != null && r.body().token != null) {
+                Session.update(r.body());
+                return true;
+            }
+            if (r.code() == 401) Session.clear();            // phiên đã bị thu hồi/hết hạn
+            return false;
+        }
+    }
+
     /** Khi server trả 401 cho request có JWT: lấy JWT mới bằng refresh token rồi thử lại đúng 1 lần. */
     private static final class TokenAuthenticator implements Authenticator {
         @Override public Request authenticate(Route route, Response response) throws IOException {
@@ -50,14 +87,8 @@ public final class ApiClient {
                 String cur = Session.token;
                 if (cur != null && !sent.equals("Bearer " + cur))  // luồng khác vừa refresh xong
                     return req.newBuilder().header("Authorization", "Bearer " + cur).build();
-                String rt = Session.refreshToken;
-                if (rt == null) return null;
-                retrofit2.Response<AuthModels.Tokens> r = plain().refresh(new AuthModels.RefreshRequest(rt)).execute();
-                if (r.isSuccessful() && r.body() != null && r.body().token != null) {
-                    Session.update(r.body());
+                if (refreshNow())
                     return req.newBuilder().header("Authorization", "Bearer " + Session.token).build();
-                }
-                if (r.code() == 401) Session.clear();            // phiên đã bị thu hồi/hết hạn
                 return null;
             }
         }

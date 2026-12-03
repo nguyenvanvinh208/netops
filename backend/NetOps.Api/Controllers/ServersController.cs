@@ -1,0 +1,117 @@
+using System.Globalization;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using NetOps.Api.Data;
+using NetOps.Api.Services;
+
+namespace NetOps.Api.Controllers
+{
+    [Route("api/[controller]")]
+    [ApiController]
+    [Authorize]
+    public class ServersController : ControllerBase
+    {
+        private readonly AppDbContext _db;
+        private readonly MonitorState _state;
+        private readonly SshRunner _ssh;
+
+        public ServersController(AppDbContext db, MonitorState state, SshRunner ssh) { _db = db; _state = state; _ssh = ssh; }
+
+        // GET api/Servers -> danh sách server + số đo mới nhất
+        [HttpGet]
+        public IActionResult List()
+        {
+            var list = _ssh.Servers.Select((e, i) =>
+            {
+                var s = _state.Get(i + 1);
+                return new
+                {
+                    id = i + 1,
+                    name = e.Name,
+                    host = e.Host,
+                    online = s?.Online ?? false,
+                    cpu = Math.Round(s?.Cpu ?? 0),
+                    ram = Math.Round(s?.Ram ?? 0),
+                    disk = Math.Round(s?.Disk ?? 0),
+                    ramTotalMb = s?.RamTotalMb ?? 0,
+                    ramFreeMb = s?.RamFreeMb ?? 0,
+                    containers = s?.Containers.Count ?? 0,
+                    uptime = s?.UptimeSeconds ?? 0,
+                    measuredAt = s?.At
+                };
+            });
+            return Ok(list);
+        }
+
+        // GET api/Servers/1/metrics?range=1h|24h|7d|30d -> dữ liệu biểu đồ CPU/RAM (trung bình theo từng khoảng)
+        [HttpGet("{id:int}/metrics")]
+        public async Task<IActionResult> Metrics(int id, [FromQuery] string range = "24h")
+        {
+            if (!_ssh.IsValidServer(id)) return NotFound(new { message = "Không có server này." });
+
+            (TimeSpan span, int buckets) = range switch
+            {
+                "1h" => (TimeSpan.FromHours(1), 12),
+                "7d" => (TimeSpan.FromDays(7), 28),
+                "30d" => (TimeSpan.FromDays(30), 30),
+                _ => (TimeSpan.FromHours(24), 24)
+            };
+            var now = DateTime.UtcNow;
+            var from = now - span;
+            var rows = await _db.MetricSamples
+                .Where(m => m.ServerId == id && m.At >= from)
+                .OrderBy(m => m.At)
+                .Select(m => new { m.At, m.Cpu, m.Ram })
+                .ToListAsync();
+
+            var step = span.TotalSeconds / buckets;
+            var cpu = new double?[buckets];
+            var ram = new double?[buckets];
+            for (int b = 0; b < buckets; b++)
+            {
+                var b0 = from.AddSeconds(b * step);
+                var b1 = from.AddSeconds((b + 1) * step);
+                var inB = rows.Where(r => r.At >= b0 && r.At < b1).ToList();
+                if (inB.Count == 0) continue;
+                cpu[b] = Math.Round(inB.Average(r => r.Cpu), 1);
+                ram[b] = Math.Round(inB.Average(r => r.Ram), 1);
+            }
+
+            // ô trống (chưa có dữ liệu) lấy theo ô gần nhất để đường biểu đồ liền mạch
+            double[] Fill(double?[] a)
+            {
+                var res = new double[a.Length];
+                double? last = a.FirstOrDefault(x => x.HasValue);
+                for (int i = 0; i < a.Length; i++) { if (a[i].HasValue) last = a[i]; res[i] = last ?? 0; }
+                return res;
+            }
+
+            string Label(DateTime t) => range switch
+            {
+                "1h" => "-" + Math.Round((now - t).TotalMinutes) + "m",
+                "24h" => t.ToString("HH:mm", CultureInfo.InvariantCulture),
+                _ => t.ToString("MMM d", CultureInfo.InvariantCulture)
+            };
+            var labels = new List<string>();
+            for (int i = 0; i < 4; i++) labels.Add(Label(from.AddSeconds(span.TotalSeconds * i / 4)));
+            labels.Add("Now");
+
+            bool has = rows.Count > 0;
+            return Ok(new
+            {
+                serverId = id,
+                range,
+                hasData = has,
+                samples = rows.Count,
+                cpu = Fill(cpu),
+                ram = Fill(ram),
+                labels,
+                cpuAvg = has ? Math.Round(rows.Average(r => r.Cpu)) : 0,
+                cpuPeak = has ? Math.Round(rows.Max(r => r.Cpu)) : 0,
+                cpuMin = has ? Math.Round(rows.Min(r => r.Cpu)) : 0,
+                ramAvg = has ? Math.Round(rows.Average(r => r.Ram)) : 0
+            });
+        }
+    }
+}

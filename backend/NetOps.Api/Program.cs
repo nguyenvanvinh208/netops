@@ -1,31 +1,59 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.IdentityModel.Tokens;
 using NetOps.Api.Data;
+using NetOps.Api.Hubs;
+using NetOps.Api.Models;
+using NetOps.Api.Services;
 using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // 1. THÊM DỊCH VỤ VÀO ĐÂY
-builder.Services.AddControllers(); // Nhận diện các Controller (như AuthController, ProfileController)
+builder.Services.AddControllers(); // Nhận diện các Controller
 builder.Services.AddOpenApi();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(); // Đăng ký dịch vụ tạo Swagger
+builder.Services.AddHttpClient();
+builder.Services.AddSignalR();    // realtime: metrics, alerts, healing, backup, live logs
 
 // Cấu hình kết nối PostgreSQL
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
+           // migration viết tay: bỏ qua cảnh báo "model khác snapshot" để Migrate() không dừng app
+           .ConfigureWarnings(w => w.Ignore(RelationalEventId.PendingModelChangesWarning)));
 
-// Giám sát server qua SSH (đọc CPU/RAM/disk/container của Server 1 và Server 2)
+// Cấu hình
 builder.Services.AddMemoryCache();
-builder.Services.Configure<NetOps.Api.Services.MonitoringOptions>(builder.Configuration.GetSection("Monitoring"));
-builder.Services.AddSingleton<NetOps.Api.Services.ServerMonitor>();
-builder.Services.AddSingleton<NetOps.Api.Services.DockerManager>();
+builder.Services.Configure<MonitoringOptions>(builder.Configuration.GetSection("Monitoring"));
+builder.Services.Configure<HealingOptions>(builder.Configuration.GetSection("Healing"));
+builder.Services.Configure<BackupOptions>(builder.Configuration.GetSection("Backup"));
+builder.Services.Configure<RegistryOptions>(builder.Configuration.GetSection("Registry"));
+
+// Giám sát + điều khiển server qua SSH
+builder.Services.AddSingleton<SshRunner>();
+builder.Services.AddSingleton<ServerMonitor>();
+builder.Services.AddSingleton<DockerManager>();
+builder.Services.AddSingleton<MonitorState>();
+builder.Services.AddSingleton<AlertEngine>();
+builder.Services.AddSingleton<HealingService>();
+builder.Services.AddSingleton<RegistryService>();
+builder.Services.AddSingleton<BackupService>();
+builder.Services.AddSingleton<BackupQueue>();
+builder.Services.AddSingleton<Notifier>();
+builder.Services.AddSingleton<LogStreamManager>();
+builder.Services.AddScoped<TerminalService>();
+builder.Services.AddScoped<AuditService>();
+
+// Tiến trình chạy nền
+builder.Services.AddHostedService<MonitorWorker>();   // đo server -> cảnh báo -> auto-healing -> realtime
+builder.Services.AddHostedService<BackupWorker>();    // hàng đợi backup/restore + lịch backup
 
 // Gửi email OTP (Gmail SMTP) + tạo/kiểm tra mã xác minh
-builder.Services.Configure<NetOps.Api.Services.SmtpOptions>(builder.Configuration.GetSection("Smtp"));
-builder.Services.AddScoped<NetOps.Api.Services.IEmailSender, NetOps.Api.Services.EmailSender>();
-builder.Services.AddScoped<NetOps.Api.Services.AuthCodeService>();
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddScoped<IEmailSender, EmailSender>();
+builder.Services.AddScoped<AuthCodeService>();
 
 // CẤU HÌNH JWT AUTHENTICATION (BẮT BUỘC ĐỂ DÙNG [Authorize])
 builder.Services.AddAuthentication(options =>
@@ -45,15 +73,43 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = builder.Configuration["JwtSettings:Audience"],
         IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(builder.Configuration["JwtSettings:Secret"]!))
     };
+    // WebSocket không gửi được header Authorization -> SignalR gửi JWT qua ?access_token=
+    options.Events = new JwtBearerEvents
+    {
+        OnMessageReceived = ctx =>
+        {
+            var token = ctx.Request.Query["access_token"];
+            if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                ctx.Token = token;
+            return Task.CompletedTask;
+        }
+    };
 });
 
 // 2. CHỐT CẤU HÌNH VÀ BUILD APP
 var app = builder.Build();
 
-// Tự áp migration khi khởi động (DB mới trên server sẽ tự có bảng)
+// Tự áp migration khi khởi động (DB mới trên server sẽ tự có bảng) + tạo Admin đầu tiên nếu DB trống
 using (var scope = app.Services.CreateScope())
 {
-    scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.Migrate();
+
+    var seedEmail = (app.Configuration["Seed:AdminEmail"] ?? "").Trim().ToLowerInvariant();
+    var seedPass = app.Configuration["Seed:AdminPassword"] ?? "";
+    if (seedEmail.Length > 0 && seedPass.Length >= 8 && !db.Users.Any())
+    {
+        db.Users.Add(new User
+        {
+            Email = seedEmail,
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(seedPass),
+            Role = "Admin",
+            DisplayName = "Admin",
+            CreatedAt = DateTime.UtcNow
+        });
+        db.SaveChanges();
+        app.Logger.LogWarning("Đã tạo tài khoản Admin đầu tiên: {Email}", seedEmail);
+    }
 }
 
 // 3. CẤU HÌNH HTTP PIPELINE
@@ -78,8 +134,9 @@ app.MapGet("/health", () => Results.Ok("ok"));
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Map các Controller vào app
+// Map các Controller + kênh realtime
 app.MapControllers();
+app.MapHub<NetOpsHub>("/hubs/netops");
 
 // 4. LỆNH CHẠY KHỞI ĐỘNG SERVER
 app.Run();

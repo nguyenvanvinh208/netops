@@ -34,6 +34,18 @@ public class PerfChartView extends View {
         lineP.setStyle(Paint.Style.STROKE); lineP.setStrokeWidth(2.5f * d); lineP.setStrokeCap(Paint.Cap.ROUND);
     }
 
+    /** Du lieu that tinh theo % (0..100): doi sang toa do dp cua khung ve (100% o y=4dp, 0% o y=186dp). */
+    public void setPercent(double[] cpuPct, double[] ramPct) {
+        setData(toY(cpuPct), 0f, toY(ramPct), 0f);
+    }
+
+    private static float[] toY(double[] p) {
+        if (p == null) return new float[0];
+        float[] y = new float[p.length];
+        for (int i = 0; i < p.length; i++) y[i] = 4f + (float) (100 - Math.max(0, Math.min(100, p[i]))) * 1.82f;
+        return y;
+    }
+
     public void setData(float[] cpu, float cpuTop, float[] ram, float ramTop) {
         this.cpu = cpu; this.cpuTop = cpuTop; this.ram = ram; this.ramTop = ramTop;
         invalidate();

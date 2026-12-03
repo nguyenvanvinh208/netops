@@ -199,6 +199,7 @@
                             style="@style/T.Semi"
                             android:textSize="13sp"
                             android:textColor="@color/amber2"
+                            android:id="@+id/st_cpu_t"
                             android:text="CPU  &gt;  85%" />
                     </FrameLayout>
                     <FrameLayout
@@ -214,6 +215,7 @@
                             style="@style/T.Semi"
                             android:textSize="13sp"
                             android:textColor="@color/pink"
+                            android:id="@+id/st_ram_t"
                             android:text="RAM  &gt;  90%" />
                     </FrameLayout>
                 </LinearLayout>

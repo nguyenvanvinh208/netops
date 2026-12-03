@@ -1,6 +1,4 @@
 using System.Globalization;
-using Microsoft.Extensions.Options;
-using Renci.SshNet;
 
 namespace NetOps.Api.Services
 {
@@ -18,26 +16,35 @@ namespace NetOps.Api.Services
         public List<ServerEntry> Servers { get; set; } = new List<ServerEntry>();
     }
 
-    public record ContainerInfo(string Name, string Image, string Status, double Cpu);
+    /// <summary>
+    /// Status: Running | Stopped. State: trạng thái gốc của docker (running, exited, restarting, paused...).
+    /// Health: healthy | unhealthy | starting | none (chỉ có khi image khai báo HEALTHCHECK).
+    /// </summary>
+    public record ContainerInfo(
+        string Name, string Image, string Status, double Cpu,
+        double Mem = 0, string MemUsage = "", string StatusText = "", string Ports = "",
+        string State = "", string Health = "none");
 
     public record ServerSnapshot(
         int Id, string Name, string Host, bool Online,
         double Cpu, double Ram, double Disk, long UptimeSeconds,
-        List<ContainerInfo> Containers);
+        List<ContainerInfo> Containers,
+        long RamTotalMb = 0, long RamFreeMb = 0, long DiskTotalKb = 0, long DiskUsedKb = 0,
+        DateTime? At = null);
 
     /// <summary>Đăng nhập SSH vào từng server, chạy một đoạn lệnh và đọc kết quả.</summary>
     public class ServerMonitor
     {
-        private readonly MonitoringOptions _opt;
+        private readonly SshRunner _ssh;
         private readonly ILogger<ServerMonitor> _log;
 
-        public ServerMonitor(IOptions<MonitoringOptions> opt, ILogger<ServerMonitor> log)
+        public ServerMonitor(SshRunner ssh, ILogger<ServerMonitor> log)
         {
-            _opt = opt.Value;
+            _ssh = ssh;
             _log = log;
         }
 
-        public IReadOnlyList<ServerEntry> Servers => _opt.Servers;
+        public IReadOnlyList<ServerEntry> Servers => _ssh.Servers;
 
         // Mỗi dòng in ra có nhãn đầu dòng để C# đọc lại.
         private const string Script = """
@@ -48,30 +55,28 @@ echo "MEM $(free -m | awk '/^Mem:/ {print $2, $7}')"
 echo "DISK $(df -P / | awk 'NR==2 {print $2, $3}')"
 echo "UP $(cut -d' ' -f1 /proc/uptime)"
 if command -v docker >/dev/null 2>&1; then
-  docker ps -a --format 'CT|{{.Names}}|{{.Image}}|{{.Status}}' 2>/dev/null
-  docker stats --no-stream --format 'ST|{{.Name}}|{{.CPUPerc}}' 2>/dev/null
+  docker ps -a --format 'CT|{{.Names}}|{{.Image}}|{{.Status}}|{{.State}}|{{.Ports}}' 2>/dev/null
+  docker stats --no-stream --format 'ST|{{.Name}}|{{.CPUPerc}}|{{.MemPerc}}|{{.MemUsage}}' 2>/dev/null
 fi
 """;
 
         public Task<ServerSnapshot> CollectAsync(int id, ServerEntry e) => Task.Run(() => Collect(id, e));
 
+        public async Task<List<ServerSnapshot>> CollectAllAsync()
+        {
+            var tasks = Servers.Select((e, i) => CollectAsync(i + 1, e));
+            return (await Task.WhenAll(tasks)).ToList();
+        }
+
         private ServerSnapshot Collect(int id, ServerEntry e)
         {
-            try
+            var r = _ssh.Run(id, Script, 30);
+            if (r.ExitCode < 0 && string.IsNullOrEmpty(r.Output))
             {
-                using var key = new PrivateKeyFile(_opt.KeyPath);
-                using var client = new SshClient(e.Host, e.Port, e.User, key);
-                client.ConnectionInfo.Timeout = TimeSpan.FromSeconds(5);
-                client.Connect();
-                var cmd = client.RunCommand(Script);
-                client.Disconnect();
-                return Parse(id, e, cmd.Result);
+                _log.LogWarning("Khong ket noi duoc {Name} ({Host}): {Err}", e.Name, e.Host, r.Error);
+                return new ServerSnapshot(id, e.Name, e.Host, false, 0, 0, 0, 0, new List<ContainerInfo>(), At: DateTime.UtcNow);
             }
-            catch (Exception ex)
-            {
-                _log.LogWarning(ex, "Khong ket noi duoc {Name} ({Host})", e.Name, e.Host);
-                return new ServerSnapshot(id, e.Name, e.Host, false, 0, 0, 0, 0, new List<ContainerInfo>());
-            }
+            return Parse(id, e, r.Output);
         }
 
         private static double Num(string s)
@@ -91,8 +96,9 @@ fi
         {
             long[]? c1 = null, c2 = null;
             double ram = 0, disk = 0, up = 0;
-            var cpuByName = new Dictionary<string, double>();
-            var ct = new List<(string Name, string Image, string Status)>();
+            long ramTotal = 0, ramFree = 0, diskTotal = 0, diskUsed = 0;
+            var stats = new Dictionary<string, (double Cpu, double Mem, string MemUsage)>();
+            var ct = new List<string[]>();
 
             foreach (var raw in output.Split('\n'))
             {
@@ -102,23 +108,34 @@ fi
                 else if (line.StartsWith("MEM "))
                 {
                     var p = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    if (p.Length >= 3 && Num(p[1]) > 0) ram = (Num(p[1]) - Num(p[2])) / Num(p[1]) * 100;
+                    if (p.Length >= 3 && Num(p[1]) > 0)
+                    {
+                        ramTotal = (long)Num(p[1]); ramFree = (long)Num(p[2]);
+                        ram = (Num(p[1]) - Num(p[2])) / Num(p[1]) * 100;
+                    }
                 }
                 else if (line.StartsWith("DISK "))
                 {
                     var p = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                    if (p.Length >= 3 && Num(p[1]) > 0) disk = Num(p[2]) / Num(p[1]) * 100;
+                    if (p.Length >= 3 && Num(p[1]) > 0)
+                    {
+                        diskTotal = (long)Num(p[1]); diskUsed = (long)Num(p[2]);
+                        disk = Num(p[2]) / Num(p[1]) * 100;
+                    }
                 }
                 else if (line.StartsWith("UP ")) up = Num(line.Substring(3));
                 else if (line.StartsWith("CT|"))
                 {
                     var p = line.Split('|');
-                    if (p.Length >= 4) ct.Add((p[1], p[2], p[3]));
+                    if (p.Length >= 4) ct.Add(p);
                 }
                 else if (line.StartsWith("ST|"))
                 {
                     var p = line.Split('|');
-                    if (p.Length >= 3) cpuByName[p[1]] = Num(p[2].TrimEnd('%'));
+                    if (p.Length >= 3)
+                        stats[p[1]] = (Num(p[2].TrimEnd('%')),
+                                       p.Length > 3 ? Num(p[3].TrimEnd('%')) : 0,
+                                       p.Length > 4 ? p[4].Trim() : "");
                 }
             }
 
@@ -131,14 +148,24 @@ fi
                 if (dTotal > 0) cpu = (dTotal - (idle2 - idle1)) / dTotal * 100;
             }
 
-            var containers = ct.Select(c => new ContainerInfo(
-                c.Name, c.Image,
-                c.Status.StartsWith("Up") ? "Running" : "Stopped",
-                cpuByName.TryGetValue(c.Name, out var v) ? v : 0)).ToList();
+            var containers = ct.Select(p =>
+            {
+                string name = p[1], image = p[2], statusText = p[3];
+                string state = p.Length > 4 ? p[4] : "";
+                string ports = p.Length > 5 ? p[5] : "";
+                bool running = statusText.StartsWith("Up");
+                string health = statusText.Contains("(unhealthy)") ? "unhealthy"
+                              : statusText.Contains("(healthy)") ? "healthy"
+                              : statusText.Contains("(health: starting)") ? "starting" : "none";
+                stats.TryGetValue(name, out var st);
+                return new ContainerInfo(name, image, running ? "Running" : "Stopped",
+                    running ? st.Cpu : 0, running ? st.Mem : 0, running ? (st.MemUsage ?? "") : "",
+                    statusText, ports, state, health);
+            }).ToList();
 
             return new ServerSnapshot(id, e.Name, e.Host, true,
                 Math.Clamp(cpu, 0, 100), Math.Clamp(ram, 0, 100), Math.Clamp(disk, 0, 100),
-                (long)up, containers);
+                (long)up, containers, ramTotal, ramFree, diskTotal, diskUsed, DateTime.UtcNow);
         }
     }
 }

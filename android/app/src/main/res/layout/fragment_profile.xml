@@ -111,6 +111,7 @@
                             style="@style/T.Bold"
                             android:textSize="20sp"
                             android:textColor="@color/text"
+                            android:id="@+id/pf_name"
                             android:text="Mạnh" />
                         <TextView
                             android:layout_width="wrap_content"
@@ -118,6 +119,7 @@
                             style="@style/T.Reg"
                             android:textSize="12sp"
                             android:textColor="@color/muted"
+                            android:id="@+id/pf_email"
                             android:text="manh.admin@netops.io" />
                     </LinearLayout>
                 </LinearLayout>
@@ -137,6 +139,7 @@
                         style="@style/T.Semi"
                         android:textSize="10sp"
                         android:textColor="@color/cyan"
+                        android:id="@+id/pf_role"
                         android:text="SUPER ADMIN" />
                     <TextView
                         android:layout_width="wrap_content"
@@ -148,6 +151,7 @@
                         style="@style/T.Semi"
                         android:textSize="10sp"
                         android:textColor="@color/green"
+                        android:id="@+id/pf_rbac"
                         android:text="RBAC: FULL ACCESS" />
                 </LinearLayout>
             </LinearLayout>
@@ -422,6 +426,7 @@
                             style="@style/T.Semi"
                             android:textSize="14sp"
                             android:textColor="@color/text"
+                            android:id="@+id/pf_dev0_name"
                             android:text="Mobile iPhone" />
                         <TextView
                             android:layout_width="wrap_content"
@@ -429,6 +434,7 @@
                             style="@style/T.Reg"
                             android:textSize="11sp"
                             android:textColor="@color/muted"
+                            android:id="@+id/pf_dev0_sub"
                             android:text="This device · Active now" />
                     </LinearLayout>
                     <TextView
@@ -444,9 +450,11 @@
                         android:text="THIS DEVICE" />
                 </LinearLayout>
                 <View android:layout_width="match_parent"
+                    android:id="@+id/pf_dev_div"
                     android:layout_height="1dp"
                     android:background="@color/stroke" />
                 <LinearLayout
+                    android:id="@+id/pf_dev1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
@@ -476,6 +484,7 @@
                             style="@style/T.Semi"
                             android:textSize="14sp"
                             android:textColor="@color/text"
+                            android:id="@+id/pf_dev1_name"
                             android:text="Web Admin · Chrome" />
                         <TextView
                             android:layout_width="wrap_content"
@@ -483,6 +492,7 @@
                             style="@style/T.Reg"
                             android:textSize="11sp"
                             android:textColor="@color/muted"
+                            android:id="@+id/pf_dev1_sub"
                             android:text="Last seen 14 min ago" />
                     </LinearLayout>
                 </LinearLayout>

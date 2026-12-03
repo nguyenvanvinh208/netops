@@ -127,7 +127,8 @@ namespace NetOps.Api.Controllers
 				Email = email,
 				PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.Password),
 				Role = role,
-				EmailPending = false
+				EmailPending = false,
+				CreatedAt = DateTime.UtcNow
 			};
 			_context.Users.Add(user);
 			await _context.SaveChangesAsync();
@@ -174,6 +175,8 @@ namespace NetOps.Api.Controllers
 			var user = await FindUser(email);
 			if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password ?? "", user.PasswordHash))
 				return Unauthorized(new { message = "Email hoặc mật khẩu không chính xác!" });
+			if (user.Disabled)
+				return StatusCode(403, new { message = "Tài khoản đã bị khóa. Liên hệ Admin.", code = "ACCOUNT_DISABLED" });
 
 			if (user.EmailPending)
 			{
@@ -197,7 +200,7 @@ namespace NetOps.Api.Controllers
 				return Unauthorized(new { message = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại." });
 
 			var user = await _context.Users.FindAsync(s.UserId);
-			if (user == null || user.EmailPending)
+			if (user == null || user.EmailPending || user.Disabled)
 				return Unauthorized(new { message = "Tài khoản không hợp lệ." });
 
 			string raw = NewSecret();          // xoay vòng: mỗi lần dùng cấp refresh token mới, cái cũ vô hiệu

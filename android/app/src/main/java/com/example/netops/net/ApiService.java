@@ -1,15 +1,24 @@
 package com.example.netops.net;
 
+import java.util.List;
+
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Header;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
+import retrofit2.http.Path;
+import retrofit2.http.Query;
 
+/**
+ * Toàn bộ API của backend. Các API cần đăng nhập không cần truyền header:
+ * ApiClient tự gắn "Authorization: Bearer <JWT>" và tự refresh khi JWT hết hạn.
+ */
 public interface ApiService {
-    // đăng nhập -----
-
-
+    // ----- đăng nhập -----
     @POST("api/Auth/verify-email")
     Call<AuthModels.Tokens> verifyEmail(@Body AuthModels.VerifyEmailRequest body);
 
@@ -25,6 +34,12 @@ public interface ApiService {
     @POST("api/Auth/logout")
     Call<AuthModels.Msg> logout(@Body AuthModels.RefreshRequest body);
 
+    @GET("api/Auth/devices")
+    Call<List<Models.Device>> devices();
+
+    @DELETE("api/Auth/devices/{id}")
+    Call<AuthModels.Msg> revokeDevice(@Path("id") String id);
+
     // ----- quên mật khẩu -----
     @POST("api/Auth/forgot-password")
     Call<AuthModels.Msg> forgotPassword(@Body AuthModels.EmailRequest body);
@@ -35,7 +50,90 @@ public interface ApiService {
     @POST("api/Auth/reset-password")
     Call<AuthModels.Msg> resetPassword(@Body AuthModels.ResetRequest body);
 
-    // ----- dữ liệu -----
+    // ----- dashboard / server -----
     @GET("api/Home/overview")
     Call<Models.Overview> overview(@Header("Authorization") String bearer);
+
+    @GET("api/Servers/{id}/metrics")
+    Call<Models.Metrics> metrics(@Path("id") int serverId, @Query("range") String range);
+
+    // ----- containers -----
+    @GET("api/Containers")
+    Call<Models.ContainerList> containers(@Query("serverId") Integer serverId);
+
+    @GET("api/Containers/{sid}/{name}")
+    Call<Models.ContainerDetail> container(@Path("sid") int serverId, @Path("name") String name);
+
+    @GET("api/Containers/{sid}/{name}/logs")
+    Call<Models.Logs> logs(@Path("sid") int serverId, @Path("name") String name, @Query("tail") int tail);
+
+    @POST("api/Containers/{sid}/{name}/{action}")
+    Call<AuthModels.Msg> containerAction(@Path("sid") int serverId, @Path("name") String name, @Path("action") String action);
+
+    @PUT("api/Containers/{sid}/{name}/policy")
+    Call<AuthModels.Msg> setPolicy(@Path("sid") int serverId, @Path("name") String name, @Body Models.PolicyRequest body);
+
+    @POST("api/Containers/deploy")
+    Call<AuthModels.Msg> deploy(@Body Models.DeployRequest body);
+
+    @GET("api/Images")
+    Call<Models.ImagesResp> images(@Query("refresh") boolean refresh);
+
+    // ----- alerts / healing -----
+    @GET("api/Alerts")
+    Call<Models.AlertsResp> alerts(@Query("filter") String filter, @Query("take") int take);
+
+    @GET("api/Alerts/{id}")
+    Call<Models.AlertDetail> alert(@Path("id") int id);
+
+    @POST("api/Alerts/{id}/ack")
+    Call<AuthModels.Msg> ackAlert(@Path("id") int id);
+
+    @POST("api/Alerts/{id}/resolve")
+    Call<AuthModels.Msg> resolveAlert(@Path("id") int id);
+
+    @GET("api/Healing")
+    Call<Models.HealingResp> healing(@Query("take") int take);
+
+    @GET("api/Healing/rules")
+    Call<Models.Rules> healingRules();
+
+    // ----- database / backup -----
+    @GET("api/Databases")
+    Call<List<Models.DbInfo>> databases();
+
+    @GET("api/Databases/{key}/backups")
+    Call<Models.BackupsResp> backups(@Path("key") String key, @Query("take") int take);
+
+    @POST("api/Databases/{key}/backups")
+    Call<Models.TriggerResp> triggerBackup(@Path("key") String key, @Body Models.TriggerRequest body);
+
+    @PUT("api/Databases/{key}/schedule")
+    Call<Models.Schedule> saveSchedule(@Path("key") String key, @Body Models.Schedule body);
+
+    @POST("api/Backups/{id}/restore")
+    Call<AuthModels.Msg> restore(@Path("id") int backupId);
+
+    @DELETE("api/Backups/{id}")
+    Call<AuthModels.Msg> deleteBackup(@Path("id") int backupId);
+
+    // ----- ssh keys -----
+    @GET("api/SshKeys")
+    Call<Models.SshKeysResp> sshKeys();
+
+    @DELETE("api/SshKeys/{id}")
+    Call<AuthModels.Msg> revokeKey(@Path("id") int id);
+
+    // ----- profile / settings -----
+    @GET("api/Profile/me")
+    Call<Models.Profile> me();
+
+    @PUT("api/Profile/update")
+    Call<Models.ProfileResp> updateProfile(@Body Models.ProfileUpdate body);
+
+    @PUT("api/Profile/settings")
+    Call<Models.Profile> saveSettings(@Body Models.SettingsRequest body);
+
+    @GET("health")
+    Call<ResponseBody> health();
 }
