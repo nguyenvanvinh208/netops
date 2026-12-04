@@ -25,6 +25,8 @@ services:
       Registry__LoginServer: ${ACR_LOGIN_SERVER:-}
       Registry__Username: ${ACR_USERNAME:-}
       Registry__Password: ${ACR_PASSWORD:-}
+      # Domain của Web Admin (web server Nginx - Server 3) được phép gọi API
+      Cors__AllowedOrigins: ${ADMIN_ORIGIN:-}
       # Admin đầu tiên (chỉ tạo khi bảng Users đang trống)
       Seed__AdminEmail: ${ADMIN_EMAIL:-}
       Seed__AdminPassword: ${ADMIN_PASSWORD:-}

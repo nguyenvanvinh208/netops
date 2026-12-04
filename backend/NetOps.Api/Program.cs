@@ -18,6 +18,15 @@ builder.Services.AddSwaggerGen(); // Đăng ký dịch vụ tạo Swagger
 builder.Services.AddHttpClient();
 builder.Services.AddSignalR();    // realtime: metrics, alerts, healing, backup, live logs
 
+// CORS: Web Admin chạy trên web server riêng (Nginx - Server 3, domain khác) nên phải cho phép domain đó gọi API.
+// Cấu hình Cors__AllowedOrigins = "https://netops-admin.koreacentral.cloudapp.azure.com" (nhiều domain cách nhau bằng dấu phẩy)
+var corsOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? "")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+builder.Services.AddCors(o => o.AddPolicy("WebAdmin", p => p
+    .WithOrigins(corsOrigins)
+    .AllowAnyHeader()
+    .WithMethods("GET", "POST", "PUT", "DELETE")));
+
 // Cấu hình kết nối PostgreSQL
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"))
@@ -128,9 +137,11 @@ if (app.Environment.IsDevelopment())
 // Endpoint kiểm tra sống (deploy.sh dùng)
 app.MapGet("/health", () => Results.Ok("ok"));
 
+
 // HTTPS do Caddy xử lý ở phía trước, nên không redirect trong app
 
 // KÍCH HOẠT XÁC THỰC VÀ PHÂN QUYỀN (Rất quan trọng: Phải đặt trước UseAuthorization và MapControllers)
+app.UseCors("WebAdmin");   // phải đặt trước Authentication
 app.UseAuthentication();
 app.UseAuthorization();
 

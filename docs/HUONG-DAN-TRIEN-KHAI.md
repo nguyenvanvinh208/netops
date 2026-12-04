@@ -124,3 +124,41 @@ Mọi thao tác thay đổi hệ thống đều ghi vào bảng `AuditLogs` (ai,
 - `net/Realtime.java` – client SignalR (WebSocket, tự kết nối lại, tự refresh JWT).
 - `net/ApiService.java`, `net/Models.java`, `net/ApiClient.java` (tự gắn JWT), `Net.java`, `Fmt.java`.
 - Tất cả Fragment dùng API thật; `Data.java` chỉ còn hằng số giao diện.
+
+## 9. Web Admin – web server Nginx trên Server 3
+
+Web Admin là trang web tĩnh (`web-admin/`: HTML + JS, không cần build) chạy trên **web server Nginx** của một VM riêng
+(**Server 3**), tách khỏi Server 1/2. Mọi thao tác trên trang đều gọi REST API của Backend C# trên Server 1 (HTTPS + JWT),
+nên backend bật **CORS** cho domain của Server 3.
+
+```
+Trình duyệt ──HTTPS──► Server 3: Nginx (web-admin) ──REST HTTPS + JWT──► Server 1: Backend C# ──SSH──► Server 2
+```
+
+### Chức năng
+- **Statistics**: server online, container, cảnh báo, người dùng; biểu đồ 7 ngày (cảnh báo, auto-healing, backup).
+- **Users & Roles**: tạo tài khoản, đổi vai trò Admin/Operator/Viewer, khóa/mở khóa, xóa.
+- **SSH Keys**: xem key hệ thống, upload public key (chọn server, hạn dùng), thu hồi.
+- **Audit Log**: lọc theo nhóm hành động và email.
+- Chỉ vai trò **Admin** đăng nhập được. JWT lưu `sessionStorage`, tự refresh khi hết hạn.
+
+### Các file
+- `web-admin/index.html`, `web-admin/config.js` (địa chỉ API)
+- `web-admin/nginx/netops-admin.conf` – cấu hình site Nginx (header bảo mật, gzip, SPA)
+- `web-admin/deploy-web.sh` – cài Nginx + certbot, chép trang vào `/var/www/netops-admin`, xin HTTPS
+
+### Triển khai
+1. **Tạo VM** (Azure Portal → Virtual machines → Create): Ubuntu 24.04, size **B1s**, Region Korea Central,
+   resource group `NetOps-RG`, tên `netops-web`, Authentication: SSH public key (tải file `.pem`),
+   Inbound ports: **22, 80, 443**.
+2. VM → **Overview → DNS name → Configure** → DNS name label `netops-admin` → Save
+   ⇒ domain `netops-admin.koreacentral.cloudapp.azure.com`.
+3. SSH vào Server 3 rồi:
+   ```bash
+   git clone https://github.com/nguyenvanvinh208/netops.git && cd netops
+   ./web-admin/deploy-web.sh netops-admin.koreacentral.cloudapp.azure.com
+   ```
+4. Trên **Server 1**: thêm `ADMIN_ORIGIN=https://netops-admin.koreacentral.cloudapp.azure.com` vào `.env` → `./deploy.sh`.
+5. Mở `https://netops-admin.koreacentral.cloudapp.azure.com` → đăng nhập Admin.
+
+Cập nhật trang sau này: push code → trên Server 3 chạy lại `./web-admin/deploy-web.sh <domain>`.
