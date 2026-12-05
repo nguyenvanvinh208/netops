@@ -36,6 +36,14 @@ public class NewDeploymentFragment extends BaseFragment {
             {"redis:alpine", "6379", "Cache / key-value", "Cache / key-value store"},
     };
     private static final int API_SERVER_ID = 1;   // Server 1 luôn là máy chạy NetOps API
+    /** image chạy 1 lần rồi tự thoát (không có tiến trình chạy lâu): không tự bật lại, không Auto-Healing */
+    private static final String[] ONE_SHOT = {"hello-world", "busybox", "alpine", "ubuntu", "debian"};
+
+    private boolean oneShot() {
+        String b = base(image);
+        for (String o : ONE_SHOT) if (o.equals(b)) return true;
+        return false;
+    }
 
     private String image = "nginx:alpine";
     private int serverId = -1;
@@ -57,10 +65,14 @@ public class NewDeploymentFragment extends BaseFragment {
         ports.addTextChangedListener(watcher(() -> { portEdited = true; checkPorts(); }));
 
         tap(R.id.nd_img_row, () -> { menuOpen = !menuOpen; render(); });
-        tap(R.id.nd_heal, () -> { heal = !heal; render(); });
+        tap(R.id.nd_heal, () -> {
+            if (oneShot()) { Store.say(I18n.isEn() ? "This image runs once and exits – Auto-Healing would restart it forever" : "Image này chạy một lần rồi tự thoát – bật Auto-Healing sẽ làm nó bật/tắt liên tục"); return; }
+            heal = !heal; render();
+        });
         tap(R.id.nd_deploy, this::deploy);
 
         serverId = defaultServer();
+        heal = !oneShot();
         if (Store.images != null) setImages(Store.images);
         suggest();
         render();
@@ -202,6 +214,12 @@ public class NewDeploymentFragment extends BaseFragment {
                 }
             }
         warn.setTextColor(C.MUTED);
+        if (oneShot() && ports.isEmpty()) {
+            warn.setText(I18n.isEn()
+                    ? "ℹ This image runs once, prints its output and stops. NetOps won't restart it or raise alerts. See the output in the container's Logs."
+                    : "ℹ Image này chạy một lần, in kết quả rồi tự dừng. NetOps sẽ không tự bật lại và không báo lỗi. Xem kết quả trong Logs của container.");
+            return null;
+        }
         warn.setText(ports.isEmpty()
                 ? (I18n.isEn() ? "No port opened (container is not reachable from outside)" : "Không mở cổng (container không truy cập được từ bên ngoài)")
                 : (I18n.isEn() ? "Open http://<server IP>:" : "Mở http://<IP server>:") + ports.split(":")[0] + (I18n.isEn() ? " after deploying" : " sau khi deploy"));
@@ -230,7 +248,8 @@ public class NewDeploymentFragment extends BaseFragment {
         req.image = image.trim();
         req.ports = new ArrayList<>();
         if (!ports.isEmpty()) req.ports.addAll(Arrays.asList(ports.replace(" ", "").split(",")));
-        req.autoHeal = heal;
+        req.autoHeal = heal && !oneShot();
+        req.restartPolicy = oneShot() ? "no" : "unless-stopped";
 
         busy = true;
         ((TextView) ((LinearLayout) v(R.id.nd_deploy)).getChildAt(1)).setText("Deploying…");
@@ -250,6 +269,7 @@ public class NewDeploymentFragment extends BaseFragment {
 
     private void pick(String img) {
         image = img;
+        heal = !oneShot();
         menuOpen = false;
         suggest();
         render();

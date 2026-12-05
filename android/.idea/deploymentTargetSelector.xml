@@ -4,10 +4,10 @@
     <selectionStates>
       <SelectionState runConfigName="app">
         <option name="selectionMode" value="DROPDOWN" />
-        <DropdownSelection timestamp="2026-12-05T15:16:25.029905100Z">
+        <DropdownSelection timestamp="2026-12-05T15:19:02.944835200Z">
           <Target type="DEFAULT_BOOT">
             <handle>
-              <DeviceId pluginId="LocalEmulator" identifier="path=C:\Users\Lenovo\.android\avd\iphone18.avd" />
+              <DeviceId pluginId="PhysicalDevice" identifier="serial=8c792b9898a5" />
             </handle>
           </Target>
         </DropdownSelection>

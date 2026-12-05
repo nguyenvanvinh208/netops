@@ -220,7 +220,8 @@ namespace NetOps.Api.Controllers
             var p = await _db.ContainerPolicies.FirstOrDefaultAsync(x => x.ServerId == dto.ServerId && x.Name == name);
             if (p == null) { p = new ContainerPolicy { ServerId = dto.ServerId, Name = name }; _db.ContainerPolicies.Add(p); }
             p.AutoHeal = dto.AutoHeal;
-            p.Desired = "Running";
+            // restart=no (image chạy 1 lần rồi thoát, vd hello-world): dừng là bình thường -> không cảnh báo, không tự bật lại
+            p.Desired = dto.RestartPolicy == "no" ? "Stopped" : "Running";
             p.UpdatedAt = DateTime.UtcNow;
             p.UpdatedBy = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "user";
             await _db.SaveChangesAsync();
