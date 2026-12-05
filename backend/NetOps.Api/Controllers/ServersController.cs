@@ -123,6 +123,9 @@ namespace NetOps.Api.Controllers
             labels.Add("Now");
 
             bool has = rows.Count > 0;
+            static long Ms(DateTime t) => new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+            var cpuTop = has ? rows.OrderByDescending(r => r.Cpu).ThenByDescending(r => r.At).First() : null;
+            var ramTop = has ? rows.OrderByDescending(r => r.Ram).ThenByDescending(r => r.At).First() : null;
             return Ok(new
             {
                 serverId = id,
@@ -136,6 +139,12 @@ namespace NetOps.Api.Controllers
                 ramPts = Bridge(ram),
                 cpuMaxPts = Bridge(cpuMax),
                 firstAt = has ? rows[0].At : (DateTime?)null,
+                // mốc thời gian (epoch ms, UTC) để app đổi sang giờ điện thoại: ô thứ i bắt đầu lúc fromMs + i*stepMs
+                fromMs = Ms(from),
+                stepMs = (long)(step * 1000),
+                cpuPeakAtMs = cpuTop != null ? Ms(cpuTop.At) : 0,
+                ramPeak = ramTop != null ? Math.Round(ramTop.Ram) : 0,
+                ramPeakAtMs = ramTop != null ? Ms(ramTop.At) : 0,
                 labels,
                 cpuAvg = has ? Math.Round(rows.Average(r => r.Cpu)) : 0,
                 cpuPeak = has ? Math.Round(rows.Max(r => r.Cpu)) : 0,

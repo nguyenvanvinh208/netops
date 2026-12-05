@@ -39,6 +39,8 @@ public final class Models {
         public boolean hasData;
         public double[] cpu, ram;
         public Double[] cpuPts, ramPts, cpuMaxPts;   // null trong mảng = không có mẫu đo ở khoảng đó
+        public long fromMs, stepMs, cpuPeakAtMs, ramPeakAtMs;   // epoch ms (UTC) – đổi sang giờ điện thoại khi hiển thị
+        public double ramPeak;
         public List<String> labels;
         public double cpuAvg, cpuPeak, cpuMin, ramAvg;
     }

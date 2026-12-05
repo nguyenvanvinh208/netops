@@ -109,7 +109,7 @@
                         style="@style/T.Med"
                         android:textSize="11sp"
                         android:textColor="@color/muted"
-                        android:text="CPU now" />
+                        android:text="CPU hiện tại" />
                     <TextView
                         android:id="@+id/rs_0_v"
                         android:layout_width="wrap_content"
@@ -144,7 +144,7 @@
                         style="@style/T.Med"
                         android:textSize="11sp"
                         android:textColor="@color/muted"
-                        android:text="RAM now" />
+                        android:text="RAM hiện tại" />
                     <TextView
                         android:id="@+id/rs_1_v"
                         android:layout_width="wrap_content"
@@ -179,7 +179,7 @@
                         style="@style/T.Med"
                         android:textSize="11sp"
                         android:textColor="@color/muted"
-                        android:text="Disk now" />
+                        android:text="Ổ đĩa" />
                     <TextView
                         android:id="@+id/rs_2_v"
                         android:layout_width="wrap_content"
@@ -237,7 +237,7 @@
                                 style="@style/T.Med"
                                 android:textSize="12sp"
                                 android:textColor="@color/text"
-                                android:text="CPU trung bình" />
+                                android:text="CPU" />
                         </LinearLayout>
                         <LinearLayout
                             android:layout_width="wrap_content"
@@ -264,17 +264,20 @@
                             android:divider="@drawable/gap_6"
                             android:showDividers="middle"
                             android:orientation="horizontal">
-                            <View android:layout_width="12dp"
-                                android:layout_height="2dp"
-                                android:alpha="0.6"
-                                android:background="@color/cyan" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:textSize="13sp"
+                                android:textStyle="bold"
+                                android:textColor="@color/cyan"
+                                android:text="⊤" />
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 style="@style/T.Med"
                                 android:textSize="12sp"
                                 android:textColor="@color/muted"
-                                android:text="CPU đỉnh" />
+                                android:text="Lúc cao nhất" />
                         </LinearLayout>
                 </LinearLayout>
                 <com.example.netops.PerfChartView android:id="@+id/pf_chart"
@@ -336,6 +339,22 @@
                             android:textColor="@color/muted"
                             android:text="" />
                 </LinearLayout>
+                <TextView
+                    android:id="@+id/pf_peak_note"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/T.Reg"
+                    android:textSize="12sp"
+                    android:lineSpacingMultiplier="1.2"
+                    android:textColor="@color/text"
+                    android:text="" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    style="@style/T.Reg"
+                    android:textSize="11sp"
+                    android:textColor="@color/dim"
+                    android:text="Chạm hoặc kéo ngón tay trên biểu đồ để xem số liệu từng thời điểm." />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="match_parent"
@@ -358,7 +377,7 @@
                         style="@style/T.Med"
                         android:textSize="12sp"
                         android:textColor="@color/muted"
-                        android:text="CPU avg" />
+                        android:text="CPU trung bình" />
                     <TextView
                         android:id="@+id/mt_0"
                         android:layout_width="wrap_content"
@@ -383,7 +402,7 @@
                         style="@style/T.Med"
                         android:textSize="12sp"
                         android:textColor="@color/muted"
-                        android:text="CPU peak" />
+                        android:text="CPU cao nhất" />
                     <TextView
                         android:id="@+id/mt_1"
                         android:layout_width="wrap_content"
@@ -408,7 +427,7 @@
                         style="@style/T.Med"
                         android:textSize="12sp"
                         android:textColor="@color/muted"
-                        android:text="CPU min" />
+                        android:text="CPU thấp nhất" />
                     <TextView
                         android:id="@+id/mt_2"
                         android:layout_width="wrap_content"

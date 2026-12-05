@@ -7,6 +7,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Shader;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 
 /** Bieu do Performance: 2 duong CPU (cyan) + RAM (tim), toa do lay nguyen tu Figma. */
@@ -16,7 +17,16 @@ public class PerfChartView extends View {
     private final Paint lineP = new Paint(Paint.ANTI_ALIAS_FLAG);
     private float[] cpu = new float[0], ram = new float[0], cpuPeak = new float[0];   // NaN = không có dữ liệu ở ô đó
     private float cpuTop, ramTop;
-    private boolean centered;   // true (dữ liệu mới): mỗi điểm nằm GIỮA ô thời gian của nó, không dính sát mép trái/phải
+    private boolean centered;
+    // chạm để xem: ô đang chọn + nhãn thời gian từng ô
+    private int sel = -1;
+    private long fromMs, stepMs;
+    private String timePattern = "HH:mm";
+    private Double[] rawCpu, rawMax, rawRam;
+    private final Paint cross = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tipBg = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tipTx = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tipStroke = new Paint(Paint.ANTI_ALIAS_FLAG);   // true (dữ liệu mới): mỗi điểm nằm GIỮA ô thời gian của nó, không dính sát mép trái/phải
     private final Paint axis = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dash = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint heal = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -37,12 +47,46 @@ public class PerfChartView extends View {
         lineP.setStyle(Paint.Style.STROKE); lineP.setStrokeWidth(2.5f * d); lineP.setStrokeCap(Paint.Cap.ROUND);
         peakP.setStyle(Paint.Style.STROKE); peakP.setStrokeWidth(2f * d); peakP.setStrokeCap(Paint.Cap.ROUND);
         dotP.setStyle(Paint.Style.FILL);
+        cross.setColor(C.MUTED); cross.setStrokeWidth(d); cross.setStyle(Paint.Style.STROKE);
+        cross.setPathEffect(new android.graphics.DashPathEffect(new float[]{3f * d, 3f * d}, 0));
+        tipBg.setStyle(Paint.Style.FILL); tipBg.setColor(C.CARD);
+        tipStroke.setStyle(Paint.Style.STROKE); tipStroke.setStrokeWidth(d); tipStroke.setColor(C.STROKE);
+        tipTx.setTextSize(11f * d); tipTx.setColor(C.TEXT);
     }
+
+    /** Mốc thời gian của dữ liệu: ô i bắt đầu lúc fromMs + i*stepMs. pattern: định dạng giờ trong khung chú thích. */
+    public void setTimeline(long fromMs, long stepMs, String pattern) {
+        this.fromMs = fromMs; this.stepMs = stepMs; this.timePattern = pattern; this.sel = -1;
+        invalidate();
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        if (!centered || cpu.length == 0) return super.onTouchEvent(e);
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+            case MotionEvent.ACTION_MOVE:
+                getParent().requestDisallowInterceptTouchEvent(true);   // không để ScrollView cướp thao tác kéo ngang
+                int n = cpu.length;
+                int i = (int) (e.getX() / (getWidth() / (float) n));
+                sel = Math.max(0, Math.min(n - 1, i));
+                invalidate();
+                return true;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                getParent().requestDisallowInterceptTouchEvent(false);
+                if (e.getActionMasked() == MotionEvent.ACTION_UP) performClick();
+                return true;
+        }
+        return super.onTouchEvent(e);
+    }
+
+    @Override public boolean performClick() { return super.performClick(); }
 
     /** Dữ liệu thật theo %, có thể có ô null (không có mẫu đo: máy tắt, API chưa chạy...).
      *  Ô null để TRỐNG chứ không nối đường giả qua. cpuMax: đỉnh CPU từng ô, vẽ thành đường mảnh. */
     public void setSeries(Double[] cpuAvg, Double[] cpuMax, Double[] ramAvg) {
         this.cpu = toYn(cpuAvg); this.cpuPeak = toYn(cpuMax); this.ram = toYn(ramAvg);
+        this.rawCpu = cpuAvg; this.rawMax = cpuMax; this.rawRam = ramAvg; this.sel = -1;
         this.cpuTop = 0f; this.ramTop = 0f; this.centered = true;
         invalidate();
     }
@@ -129,6 +173,41 @@ public class PerfChartView extends View {
         }
     }
 
+    /** Đường dọc + khung chú thích tại ô đang chạm: giờ, CPU trung bình / đỉnh, RAM. */
+    private void tooltip(Canvas cv, float w, float h, float d) {
+        if (sel < 0 || rawCpu == null || sel >= rawCpu.length) return;
+        int n = rawCpu.length;
+        float x = (sel + 0.5f) * w / n;
+        cv.drawLine(x, 4f * d, x, h, cross);
+        String t1;
+        if (stepMs > 0) {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(timePattern, java.util.Locale.getDefault());
+            long a = fromMs + sel * stepMs, b = a + stepMs;
+            t1 = stepMs <= 60_000 ? f.format(new java.util.Date(a)) : f.format(new java.util.Date(a)) + " – " + f.format(new java.util.Date(b));
+        } else t1 = "";
+        String t2, t3;
+        if (rawCpu[sel] == null) { t2 = "Không có số liệu"; t3 = "(máy tắt hoặc chưa đo)"; }
+        else {
+            long avg = Math.round(rawCpu[sel]);
+            Double mx = rawMax != null && sel < rawMax.length ? rawMax[sel] : null;
+            t2 = "CPU " + avg + "%" + (mx != null && Math.round(mx) > avg ? " · đỉnh " + Math.round(mx) + "%" : "");
+            t3 = "RAM " + (rawRam != null && rawRam[sel] != null ? Math.round(rawRam[sel]) + "%" : "—");
+        }
+        float pad = 8f * d, lh = 14f * d;
+        float tw = Math.max(tipTx.measureText(t1), Math.max(tipTx.measureText(t2), tipTx.measureText(t3))) + pad * 2;
+        float th = lh * 3 + pad * 1.5f;
+        float bx = x + 8f * d + tw > w ? x - 8f * d - tw : x + 8f * d;
+        float by = 10f * d;
+        android.graphics.RectF r = new android.graphics.RectF(bx, by, bx + tw, by + th);
+        cv.drawRoundRect(r, 8f * d, 8f * d, tipBg);
+        cv.drawRoundRect(r, 8f * d, 8f * d, tipStroke);
+        tipTx.setFakeBoldText(true);
+        cv.drawText(t1, bx + pad, by + pad + lh * 0.8f, tipTx);
+        tipTx.setFakeBoldText(false);
+        cv.drawText(t2, bx + pad, by + pad + lh * 1.8f, tipTx);
+        cv.drawText(t3, bx + pad, by + pad + lh * 2.8f, tipTx);
+    }
+
     @Override protected void onDraw(Canvas cv) {
         float d = UI.density(), w = getWidth(), h = getHeight();
         for (int i = 0; i < 4; i++) { float y = (4f + i * 60.67f) * d; cv.drawLine(0, y, w, y, grid); }
@@ -141,6 +220,7 @@ public class PerfChartView extends View {
         float ty = 31.3f * d;
         Path th = new Path(); th.moveTo(0, ty); th.lineTo(w, ty);
         cv.drawPath(th, dash);
-        cv.drawText("auto-heal 85%", w, 28f * d, heal);
+        cv.drawText("ngưỡng cảnh báo 85%", w, 28f * d, heal);
+        tooltip(cv, w, h, d);
     }
 }

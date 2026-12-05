@@ -66,12 +66,16 @@ public class ServerFragment extends BaseFragment {
         Net.call(this, ApiClient.get().metrics(srv, RANGES[r]), (Models.Metrics m) -> {
             if (m == null || r != Store.perfRange) return;
             PerfChartView ch = v(R.id.pf_chart);
-            if (m.cpuPts != null) ch.setSeries(m.cpuPts, m.cpuMaxPts, m.ramPts);   // backend mới: có chỗ trống thật
+            if (m.cpuPts != null) {                                                  // backend mới: có chỗ trống thật
+                ch.setSeries(m.cpuPts, m.cpuMaxPts, m.ramPts);
+                ch.setTimeline(m.fromMs, m.stepMs, r == 0 ? "HH:mm" : r == 1 ? "HH:mm" : "HH:mm d/M");
+            }
             else ch.setPercent(m.cpu, m.ram);                                       // backend cũ
             int[] l = {R.id.pf_l0, R.id.pf_l1, R.id.pf_l2, R.id.pf_l3, R.id.pf_l4};
             String[] lb = localLabels(r);                 // nhãn giờ theo giờ của điện thoại (server tính theo UTC)
             for (int i = 0; i < 5; i++)
                 ((TextView) v(l[i])).setText(lb != null ? lb[i] : m.labels != null && i < m.labels.size() ? m.labels.get(i) : "");
+            ((TextView) v(R.id.pf_peak_note)).setText(peakNote(m));
             ((TextView) v(R.id.mt_0)).setText(m.hasData ? Fmt.pct(m.cpuAvg) : "—");
             ((TextView) v(R.id.mt_1)).setText(m.hasData ? Fmt.pct(m.cpuPeak) : "—");
             ((TextView) v(R.id.mt_2)).setText(m.hasData ? Fmt.pct(m.cpuMin) : "—");
@@ -85,6 +89,7 @@ public class ServerFragment extends BaseFragment {
         long spanMs;
         String pattern;
         switch (range) {
+            case 0: spanMs = 3600_000L; pattern = "HH:mm"; break;
             case 1: spanMs = 24L * 3600_000; pattern = "HH:mm"; break;
             case 2: spanMs = 7L * 86400_000; pattern = "d/M"; break;
             case 3: spanMs = 30L * 86400_000; pattern = "d/M"; break;
@@ -94,8 +99,26 @@ public class ServerFragment extends BaseFragment {
         long now = System.currentTimeMillis(), from = now - spanMs;
         String[] out = new String[5];
         for (int i = 0; i < 4; i++) out[i] = f.format(new java.util.Date(from + spanMs * i / 4));
-        out[4] = "Now";
+        out[4] = "Bây giờ";
         return out;
+    }
+
+    /** "CPU cao nhất 100% lúc 20:31 hôm nay · RAM cao nhất 52% lúc 14:05 hôm qua" – trả lời câu "lúc nào tăng cao". */
+    private static String peakNote(Models.Metrics m) {
+        if (!m.hasData || m.cpuPeakAtMs <= 0) return "Chưa có số liệu trong khoảng này.";
+        return "CPU cao nhất " + Math.round(m.cpuPeak) + "% lúc " + when(m.cpuPeakAtMs)
+                + "\nRAM cao nhất " + Math.round(m.ramPeak) + "% lúc " + when(m.ramPeakAtMs);
+    }
+
+    private static String when(long ms) {
+        java.util.Calendar c = java.util.Calendar.getInstance(), t = java.util.Calendar.getInstance();
+        t.setTimeInMillis(ms);
+        String hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(ms));
+        int dd = c.get(java.util.Calendar.DAY_OF_YEAR) - t.get(java.util.Calendar.DAY_OF_YEAR)
+                + 365 * (c.get(java.util.Calendar.YEAR) - t.get(java.util.Calendar.YEAR));
+        if (dd == 0) return hm + " hôm nay";
+        if (dd == 1) return hm + " hôm qua";
+        return hm + " ngày " + new java.text.SimpleDateFormat("d/M", java.util.Locale.getDefault()).format(new java.util.Date(ms));
     }
 
     private void containers() {
