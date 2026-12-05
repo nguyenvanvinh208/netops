@@ -22,12 +22,12 @@ namespace NetOps.Api.Controllers
         [HttpGet]
         public IActionResult List()
         {
-            var list = _ssh.Servers.Select((e, i) =>
+            var list = _ssh.Servers.Select(e =>
             {
-                var s = _state.Get(i + 1);
+                var s = _state.Get(e.Id);
                 return new
                 {
-                    id = i + 1,
+                    id = e.Id,
                     name = e.Name,
                     host = e.Host,
                     online = s?.Online ?? false,

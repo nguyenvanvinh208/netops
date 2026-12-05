@@ -35,12 +35,13 @@ namespace NetOps.Api.Controllers
         private readonly Notifier _notify;
         private readonly IMemoryCache _cache;
         private readonly SshRunner _ssh;
+        private readonly InfraStore _infra;
 
         public ContainersController(DockerManager docker, MonitorState state, ServerMonitor monitor, AppDbContext db,
-            AuditService audit, Notifier notify, IMemoryCache cache, SshRunner ssh)
+            AuditService audit, Notifier notify, IMemoryCache cache, SshRunner ssh, InfraStore infra)
         {
             _docker = docker; _state = state; _monitor = monitor; _db = db;
-            _audit = audit; _notify = notify; _cache = cache; _ssh = ssh;
+            _audit = audit; _notify = notify; _cache = cache; _ssh = ssh; _infra = infra;
         }
 
         private async Task EnsureState()
@@ -243,6 +244,7 @@ namespace NetOps.Api.Controllers
             if (!ok) return StatusCode(502, new { message = output });
             var p = await _db.ContainerPolicies.FirstOrDefaultAsync(x => x.ServerId == serverId && x.Name == name);
             if (p != null) { _db.ContainerPolicies.Remove(p); await _db.SaveChangesAsync(); }
+            _infra.ForgetSpec(serverId, name);      // xóa chủ động -> lớp hạ tầng không tự cài lại container này
             _cache.Remove("overview");
             return Ok(new { message = $"Đã xóa {name}." });
         }

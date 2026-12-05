@@ -104,5 +104,19 @@ namespace NetOps.Api.Controllers
             }
             return Ok(new { message = "Đã đóng cảnh báo." });
         }
+
+        // DELETE api/Alerts/5 -> xóa cảnh báo ĐÃ đóng (chỉ Admin); cảnh báo đang mở phải đóng trước
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> Delete(int id)
+        {
+            var a = await _db.Alerts.FindAsync(id);
+            if (a == null) return NotFound(new { message = "Không tìm thấy cảnh báo." });
+            if (a.Status == "Active") return BadRequest(new { message = "Cảnh báo đang mở. Đóng cảnh báo trước khi xóa." });
+            _db.Alerts.Remove(a);
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "alert.delete", a.Key, true, a.Title);
+            return Ok(new { message = "Đã xóa cảnh báo." });
+        }
     }
 }

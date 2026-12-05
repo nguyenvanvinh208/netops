@@ -18,17 +18,44 @@ namespace NetOps.Api.Services
     {
         private readonly MonitoringOptions _opt;
         private readonly ILogger<SshRunner> _log;
+        private readonly List<ServerEntry> _config;
+        private volatile List<ServerEntry> _servers;          // thay cả danh sách khi đổi (đọc không cần khóa)
+        private readonly object _lock = new();
 
         public SshRunner(IOptions<MonitoringOptions> opt, ILogger<SshRunner> log)
         {
             _opt = opt.Value;
             _log = log;
+            // server khai báo trong cấu hình: id = vị trí + 1 (giữ tương thích dữ liệu cũ: MetricSamples, SshKeys "1,2")
+            _config = _opt.Servers.Select((e, i) => { if (e.Id <= 0) e.Id = i + 1; return e; }).Where(e => !string.IsNullOrWhiteSpace(e.Host)).ToList();
+            _servers = _config.ToList();
         }
 
-        public IReadOnlyList<ServerEntry> Servers => _opt.Servers;
-        public bool IsValidServer(int id) => id >= 1 && id <= _opt.Servers.Count;
-        public ServerEntry Server(int id) => _opt.Servers[id - 1];
-        public string ServerName(int id) => IsValidServer(id) ? Server(id).Name : "Server " + id;
+        public IReadOnlyList<ServerEntry> Servers => _servers;
+        public bool IsValidServer(int id) => _servers.Any(s => s.Id == id);
+        public ServerEntry Server(int id) => _servers.First(s => s.Id == id);
+        public ServerEntry? Find(int id) => _servers.FirstOrDefault(s => s.Id == id);
+        public string ServerName(int id) => Find(id)?.Name ?? "Server " + id;
+        public string KeyPath => _opt.KeyPath;
+
+        /// <summary>Đặt lại danh sách server do NetOps tạo (đọc từ InfraStore). Server trong cấu hình luôn giữ nguyên.</summary>
+        public void SetManaged(IEnumerable<ServerEntry> managed)
+        {
+            lock (_lock)
+            {
+                var ids = _config.Select(c => c.Id).ToHashSet();
+                _servers = _config.Concat(managed.Where(m => !ids.Contains(m.Id))).OrderBy(s => s.Id).ToList();
+            }
+        }
+
+        /// <summary>Ghi đè thông tin Azure cho server trong cấu hình (đặt từ app, lưu ở InfraStore).</summary>
+        public void Override(int id, string? azureVm, string? role)
+        {
+            var e = Find(id);
+            if (e == null) return;
+            if (azureVm != null) e.AzureVm = azureVm;
+            if (!string.IsNullOrWhiteSpace(role)) e.Role = role;
+        }
 
         /// <summary>Bọc chuỗi trong dấu nháy đơn cho shell (chống chèn lệnh).</summary>
         public static string Q(string s) => "'" + (s ?? "").Replace("'", "'\\''") + "'";
@@ -38,6 +65,7 @@ namespace NetOps.Api.Services
             var e = Server(serverId);
             var key = new PrivateKeyFile(_opt.KeyPath);
             var client = new SshClient(e.Host, e.Port, e.User, key);
+            // Không cố định host key: máy được NetOps dựng lại sẽ có host key mới nhưng vẫn là server của mình (mạng nội bộ VNet).
             client.ConnectionInfo.Timeout = TimeSpan.FromSeconds(8);
             client.Connect();
             return client;
@@ -130,6 +158,25 @@ namespace NetOps.Api.Services
             {
                 _log.LogWarning("Không đọc được SSH key: {Msg}", ex.Message);
                 return ("unknown", "—");
+            }
+        }
+
+        /// <summary>Public key của NetOps dạng OpenSSH ("ssh-ed25519 AAAA... netops-monitor") để gắn vào máy ảo mới.</summary>
+        public string? SystemPublicKey()
+        {
+            try
+            {
+                using var key = new PrivateKeyFile(_opt.KeyPath);
+                var blob = key.HostKeyAlgorithms.First().Data;
+                // blob = [uint32 độ dài][tên loại key][...]; tên loại thật (ssh-rsa / ssh-ed25519) nằm ở đầu blob
+                int len = (blob[0] << 24) | (blob[1] << 16) | (blob[2] << 8) | blob[3];
+                var type = Encoding.ASCII.GetString(blob, 4, len);
+                return $"{type} {Convert.ToBase64String(blob)} netops-monitor";
+            }
+            catch (Exception ex)
+            {
+                _log.LogWarning("Không đọc được public key: {Msg}", ex.Message);
+                return null;
             }
         }
 

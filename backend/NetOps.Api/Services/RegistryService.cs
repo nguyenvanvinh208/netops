@@ -94,7 +94,7 @@ namespace NetOps.Api.Services
 
         private async Task<List<ImageItem>> FromServers()
         {
-            var tasks = Enumerable.Range(1, _ssh.Servers.Count).Select(id => _docker.ImagesAsync(id));
+            var tasks = _ssh.Servers.Select(s => _docker.ImagesAsync(s.Id));
             var all = (await Task.WhenAll(tasks)).SelectMany(x => x).ToList();
             return all
                 .GroupBy(i => i.Repository + ":" + i.Tag)

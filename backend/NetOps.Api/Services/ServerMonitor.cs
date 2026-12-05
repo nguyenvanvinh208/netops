@@ -4,10 +4,18 @@ namespace NetOps.Api.Services
 {
     public class ServerEntry
     {
+        /// <summary>Id cố định (không đổi khi thêm/xóa server). Server trong cấu hình: 1, 2, ... theo thứ tự; server tạo từ app: >= 100.</summary>
+        public int Id { get; set; }
         public string Name { get; set; } = "";
         public string Host { get; set; } = "";
         public int Port { get; set; } = 22;
         public string User { get; set; } = "azureuser";
+        /// <summary>Tên máy ảo trên Azure (để tự bật lại / đổi cỡ / dựng lại). Bỏ trống = chỉ giám sát qua SSH.</summary>
+        public string AzureVm { get; set; } = "";
+        /// <summary>App | Database | Web | Docker – quyết định cách dựng lại / cài ứng dụng mặc định.</summary>
+        public string Role { get; set; } = "App";
+        /// <summary>true = do NetOps tạo từ app (được phép xóa từ app).</summary>
+        public bool Managed { get; set; }
     }
 
     public class MonitoringOptions
@@ -30,7 +38,7 @@ namespace NetOps.Api.Services
         double Cpu, double Ram, double Disk, long UptimeSeconds,
         List<ContainerInfo> Containers,
         long RamTotalMb = 0, long RamFreeMb = 0, long DiskTotalKb = 0, long DiskUsedKb = 0,
-        DateTime? At = null);
+        DateTime? At = null, string Gpu = "");
 
     /// <summary>Đăng nhập SSH vào từng server, chạy một đoạn lệnh và đọc kết quả.</summary>
     public class ServerMonitor
@@ -54,6 +62,7 @@ echo "CPU2 $b"
 echo "MEM $(free -m | awk '/^Mem:/ {print $2, $7}')"
 echo "DISK $(df -P / | awk 'NR==2 {print $2, $3}')"
 echo "UP $(cut -d' ' -f1 /proc/uptime)"
+command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi --query-gpu=name,utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>/dev/null | sed 's/^/GPU /' 
 if command -v docker >/dev/null 2>&1; then
   docker ps -a --format 'CT|{{.Names}}|{{.Image}}|{{.Status}}|{{.State}}|{{.Ports}}' 2>/dev/null
   docker stats --no-stream --format 'ST|{{.Name}}|{{.CPUPerc}}|{{.MemPerc}}|{{.MemUsage}}' 2>/dev/null
@@ -64,7 +73,7 @@ fi
 
         public async Task<List<ServerSnapshot>> CollectAllAsync()
         {
-            var tasks = Servers.Select((e, i) => CollectAsync(i + 1, e));
+            var tasks = Servers.Select(e => CollectAsync(e.Id, e));
             return (await Task.WhenAll(tasks)).ToList();
         }
 
@@ -99,6 +108,7 @@ fi
             long ramTotal = 0, ramFree = 0, diskTotal = 0, diskUsed = 0;
             var stats = new Dictionary<string, (double Cpu, double Mem, string MemUsage)>();
             var ct = new List<string[]>();
+            var gpus = new List<string>();
 
             foreach (var raw in output.Split('\n'))
             {
@@ -124,6 +134,14 @@ fi
                     }
                 }
                 else if (line.StartsWith("UP ")) up = Num(line.Substring(3));
+                else if (line.StartsWith("GPU "))
+                {
+                    // "GPU Tesla T4, 37, 1200, 15360" -> "Tesla T4 · 37% · 1.2/15.0 GB"
+                    var p = line.Substring(4).Split(',').Select(x => x.Trim()).ToArray();
+                    gpus.Add(p.Length >= 4
+                        ? $"{p[0]} · {p[1]}% · {Num(p[2]) / 1024:0.0}/{Num(p[3]) / 1024:0.0} GB"
+                        : p[0]);
+                }
                 else if (line.StartsWith("CT|"))
                 {
                     var p = line.Split('|');
@@ -165,7 +183,7 @@ fi
 
             return new ServerSnapshot(id, e.Name, e.Host, true,
                 Math.Clamp(cpu, 0, 100), Math.Clamp(ram, 0, 100), Math.Clamp(disk, 0, 100),
-                (long)up, containers, ramTotal, ramFree, diskTotal, diskUsed, DateTime.UtcNow);
+                (long)up, containers, ramTotal, ramFree, diskTotal, diskUsed, DateTime.UtcNow, string.Join(" | ", gpus));
         }
     }
 }

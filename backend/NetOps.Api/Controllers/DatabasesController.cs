@@ -195,6 +195,19 @@ namespace NetOps.Api.Controllers
             await _audit.LogAsync(User, "backup.schedule", key, true, $"{s.Frequency} {s.Hour:00}:{s.Minute:00} {s.Storage} compress={s.Compress}");
             return Ok(ScheduleOut(s));
         }
+
+        // DELETE api/Databases/postgres/schedule -> xóa lịch (không còn sao lưu tự động cho DB này)
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{key}/schedule")]
+        public async Task<IActionResult> DeleteSchedule(string key)
+        {
+            var s = await _db.BackupSchedules.FirstOrDefaultAsync(x => x.DbKey == key);
+            if (s == null) return NotFound(new { message = "Database này chưa có lịch sao lưu." });
+            _db.BackupSchedules.Remove(s);
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "backup.schedule.delete", key, true);
+            return Ok(new { message = "Đã xóa lịch sao lưu." });
+        }
     }
 
     [Route("api/[controller]")]

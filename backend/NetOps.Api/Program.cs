@@ -39,6 +39,8 @@ builder.Services.Configure<MonitoringOptions>(builder.Configuration.GetSection("
 builder.Services.Configure<HealingOptions>(builder.Configuration.GetSection("Healing"));
 builder.Services.Configure<BackupOptions>(builder.Configuration.GetSection("Backup"));
 builder.Services.Configure<RegistryOptions>(builder.Configuration.GetSection("Registry"));
+builder.Services.Configure<InfraOptions>(builder.Configuration.GetSection("Infra"));
+builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
 
 // Giám sát + điều khiển server qua SSH
 builder.Services.AddSingleton<SshRunner>();
@@ -54,10 +56,17 @@ builder.Services.AddSingleton<Notifier>();
 builder.Services.AddSingleton<LogStreamManager>();
 builder.Services.AddScoped<TerminalService>();
 builder.Services.AddScoped<AuditService>();
+builder.Services.AddSingleton<TelegramNotifier>();
+
+// Lớp hạ tầng: điều khiển máy ảo Azure (bật lại, redeploy, đổi cỡ, GPU, dựng lại, tạo/xóa server)
+builder.Services.AddSingleton<InfraStore>();
+builder.Services.AddSingleton<AzureClient>();
+builder.Services.AddSingleton<InfraService>();
 
 // Tiến trình chạy nền
 builder.Services.AddHostedService<MonitorWorker>();   // đo server -> cảnh báo -> auto-healing -> realtime
 builder.Services.AddHostedService<BackupWorker>();    // hàng đợi backup/restore + lịch backup
+builder.Services.AddHostedService<InfraWorker>();     // máy chết -> bật lại/redeploy/dựng lại; container mất -> cài lại; nâng cấp
 
 // Gửi email OTP (Gmail SMTP) + tạo/kiểm tra mã xác minh
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
@@ -136,6 +145,30 @@ if (app.Environment.IsDevelopment())
 
 // Endpoint kiểm tra sống (deploy.sh dùng)
 app.MapGet("/health", () => Results.Ok("ok"));
+
+// Kiểm tra sâu cho watchdog bên ngoài (Server 3): database còn kết nối được và vòng giám sát còn chạy.
+// Trả 503 nếu có thành phần hỏng -> watchdog biết "API sống nhưng không làm việc được".
+// Không cần đăng nhập, chỉ trả trạng thái (không lộ dữ liệu).
+app.MapGet("/health/ready", async (AppDbContext db, MonitorState state, Microsoft.Extensions.Options.IOptions<HealingOptions> o) =>
+{
+    var sw = System.Diagnostics.Stopwatch.StartNew();
+    bool dbOk;
+    try { dbOk = await db.Database.CanConnectAsync(); } catch { dbOk = false; }
+    var dbMs = sw.ElapsedMilliseconds;
+    var maxAge = Math.Max(60, o.Value.IntervalSeconds * 4);            // cho phép trễ ~4 chu kỳ giám sát
+    var ageSec = state.UpdatedAt == DateTime.MinValue ? (double?)null : Math.Round((DateTime.UtcNow - state.UpdatedAt).TotalSeconds);
+    var monitorOk = ageSec != null && ageSec <= maxAge;
+    var body = new
+    {
+        status = dbOk && monitorOk ? "ok" : "degraded",
+        database = new { ok = dbOk, latencyMs = dbMs },
+        monitor = new { ok = monitorOk, lastRunSecondsAgo = ageSec, maxAgeSeconds = maxAge },
+        serversOnline = state.All().Count(s => s.Online),
+        serversTotal = state.All().Count,
+        time = DateTime.UtcNow
+    };
+    return dbOk && monitorOk ? Results.Ok(body) : Results.Json(body, statusCode: 503);
+});
 
 
 // HTTPS do Caddy xử lý ở phía trước, nên không redirect trong app

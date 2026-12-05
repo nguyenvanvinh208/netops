@@ -263,6 +263,42 @@ namespace NetOps.Api.Services
             }
         }
 
+        /// <summary>
+        /// Tìm bản sao lưu mới nhất của 1 database NGAY TRÊN Azure Blob (không cần bảng Backups trong PostgreSQL).
+        /// Dùng khi dựng lại Server 2: lúc đó chính database NetOps đã mất nên không tra lịch sử được.
+        /// Đường dẫn blob: key/yyyy/MM/key-db-yyyyMMdd-HHmmss.ext -> so chuỗi cũng là so thời gian.
+        /// </summary>
+        public async Task<BackupRecord?> LatestInBlobAsync(ManagedDatabase d)
+        {
+            if (!BlobConfigured) return null;
+            var i = _o.BlobSasUrl.IndexOf('?');
+            var container = _o.BlobSasUrl[..i].TrimEnd('/');
+            var sas = _o.BlobSasUrl[(i + 1)..];
+            var http = _http.CreateClient("blob");
+            string? marker = null, best = null;
+            do
+            {
+                var url = $"{container}?restype=container&comp=list&prefix={Uri.EscapeDataString(d.Key + "/")}"
+                          + (marker != null ? "&marker=" + Uri.EscapeDataString(marker) : "") + "&" + sas;
+                var doc = System.Xml.Linq.XDocument.Parse(await http.GetStringAsync(url));
+                foreach (var name in doc.Descendants("Blob").Select(b => (string?)b.Element("Name")))
+                    if (name != null && (best == null || string.CompareOrdinal(name, best) > 0)) best = name;
+                marker = (string?)doc.Root?.Element("NextMarker");
+                if (string.IsNullOrEmpty(marker)) marker = null;
+            } while (marker != null);
+            if (best == null) return null;
+
+            var file = best[(best.LastIndexOf('/') + 1)..];
+            var m = Regex.Match(file, @"(\d{8}-\d{6})");
+            var at = m.Success && DateTime.TryParseExact(m.Groups[1].Value, "yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var t) ? t : DateTime.UtcNow;
+            return new BackupRecord
+            {
+                DbKey = d.Key, FileName = file, Location = best, Storage = "AzureBlob",
+                Status = "Success", Compressed = true, Kind = "Scheduled", StartedAt = at
+            };
+        }
+
         public static string FileNameFor(ManagedDatabase d, DateTime at)
             => $"{d.Key}-{d.Database}-{at:yyyyMMdd-HHmmss}.{(d.Engine == "sqlserver" ? "bak" : "dump")}";
     }

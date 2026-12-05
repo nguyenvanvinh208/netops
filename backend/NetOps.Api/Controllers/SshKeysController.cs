@@ -18,6 +18,12 @@ namespace NetOps.Api.Controllers
         public int? ExpiresInDays { get; set; }
     }
 
+    public class UpdateKeyDto
+    {
+        public string? Name { get; set; }
+        public int? ExpiresInDays { get; set; }   // >0: hết hạn sau N ngày kể từ bây giờ; 0: không hết hạn; null: giữ nguyên
+    }
+
     /// <summary>
     /// SSH Key Manager: cấp / thu hồi quyền SSH vào server bằng cách thêm / xóa public key trong ~/.ssh/authorized_keys.
     /// Key "hệ thống" (NetOps dùng để giám sát) chỉ xem, không thu hồi từ app (thu hồi là mất giám sát).
@@ -58,10 +64,10 @@ namespace NetOps.Api.Controllers
         public async Task<IActionResult> List()
         {
             var (type, fp) = _ssh.SystemKeyInfo();
-            var servers = _ssh.Servers.Select((e, i) =>
+            var servers = _ssh.Servers.Select(e =>
             {
-                var s = _state.Get(i + 1);
-                return new { id = i + 1, name = e.Name, host = e.Host, user = e.User, access = s == null ? "UNKNOWN" : s.Online ? "GRANTED" : "NO ACCESS", lastCheck = s?.At };
+                var s = _state.Get(e.Id);
+                return new { id = e.Id, name = e.Name, host = e.Host, user = e.User, access = s == null ? "UNKNOWN" : s.Online ? "GRANTED" : "NO ACCESS", lastCheck = s?.At };
             }).ToList();
             var keys = await _db.SshKeys.OrderByDescending(k => k.CreatedAt).ToListAsync();
             return Ok(new
@@ -112,6 +118,43 @@ namespace NetOps.Api.Controllers
             await _audit.LogAsync(User, "sshkey.upload", fp, errors.Count == 0, string.Join("; ", errors));
             if (errors.Count > 0) return StatusCode(502, new { message = "Một số server lỗi: " + string.Join("; ", errors), key = KeyDto(rec, _ssh.ServerName) });
             return Ok(new { message = "Đã cấp quyền SSH.", key = KeyDto(rec, _ssh.ServerName) });
+        }
+
+        // PUT api/SshKeys/5 -> đổi tên gợi nhớ / hạn dùng (không đổi nội dung key)
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id:int}")]
+        public async Task<IActionResult> Update(int id, [FromBody] UpdateKeyDto dto)
+        {
+            var k = await _db.SshKeys.FindAsync(id);
+            if (k == null) return NotFound(new { message = "Không tìm thấy key." });
+            if (dto.Name != null)
+            {
+                var name = Regex.Replace(dto.Name, @"[^A-Za-z0-9 _.@-]", "").Trim();
+                if (name.Length == 0) return BadRequest(new { message = "Tên chỉ gồm chữ, số, dấu cách và _ . @ -" });
+                k.Name = name.Length > 60 ? name[..60] : name;
+            }
+            if (dto.ExpiresInDays is int d)
+            {
+                if (d < 0 || d > 3650) return BadRequest(new { message = "Hạn dùng từ 0 đến 3650 ngày." });
+                k.ExpiresAt = d == 0 ? null : DateTime.UtcNow.AddDays(d);
+            }
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "sshkey.update", k.Fingerprint, true, $"name={k.Name} expires={k.ExpiresAt:yyyy-MM-dd}");
+            return Ok(new { message = "Đã cập nhật key.", key = KeyDto(k, _ssh.ServerName) });
+        }
+
+        // DELETE api/SshKeys/5/record -> xóa hẳn bản ghi của key ĐÃ thu hồi (dọn danh sách)
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("{id:int}/record")]
+        public async Task<IActionResult> Purge(int id)
+        {
+            var k = await _db.SshKeys.FindAsync(id);
+            if (k == null) return NotFound(new { message = "Không tìm thấy key." });
+            if (k.Status != "Revoked") return BadRequest(new { message = "Phải thu hồi key trước khi xóa bản ghi." });
+            _db.SshKeys.Remove(k);
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "sshkey.purge", k.Fingerprint, true, k.Name);
+            return Ok(new { message = "Đã xóa bản ghi key." });
         }
 
         // DELETE api/SshKeys/5 -> thu hồi: xóa dòng key khỏi authorized_keys trên mọi server đã cấp

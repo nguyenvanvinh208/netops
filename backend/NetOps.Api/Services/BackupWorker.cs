@@ -101,11 +101,13 @@ namespace NetOps.Api.Services
             await _notify.Send("backup", new { type = "restore", id = r.Id, dbKey = r.DbKey, status = st.Status, message = msg });
         }
 
-        /// <summary>Mỗi database phải có 1 lịch (mặc định hằng ngày 02:00 UTC).</summary>
+        /// <summary>Lần chạy đầu: tạo lịch mặc định hằng ngày 02:00 UTC cho mỗi database.</summary>
         private async Task EnsureSchedules()
         {
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            // chỉ tạo lịch mặc định ở lần chạy đầu tiên; Admin xóa lịch thì không tự tạo lại
+            if (await db.BackupSchedules.AnyAsync()) return;
             int hour = 2;
             foreach (var d in _backup.Databases)
             {

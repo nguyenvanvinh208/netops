@@ -7,6 +7,12 @@ using NetOps.Api.Services;
 
 namespace NetOps.Api.Controllers
 {
+    public class PolicyEditDto
+    {
+        public bool? AutoHeal { get; set; }
+        public string? Desired { get; set; }   // Running | Stopped
+    }
+
     [Route("api/[controller]")]
     [ApiController]
     [Authorize]
@@ -16,7 +22,12 @@ namespace NetOps.Api.Controllers
         private readonly SshRunner _ssh;
         private readonly HealingOptions _o;
 
-        public HealingController(AppDbContext db, SshRunner ssh, IOptions<HealingOptions> o) { _db = db; _ssh = ssh; _o = o.Value; }
+        private readonly AuditService _audit;
+
+        public HealingController(AppDbContext db, SshRunner ssh, IOptions<HealingOptions> o, AuditService audit)
+        {
+            _db = db; _ssh = ssh; _o = o.Value; _audit = audit;
+        }
 
         // GET api/Healing?take=50 -> lịch sử auto-healing + thống kê hôm nay
         [HttpGet]
@@ -45,7 +56,7 @@ namespace NetOps.Api.Controllers
             var list = await _db.ContainerPolicies.OrderBy(p => p.ServerId).ThenBy(p => p.Name).ToListAsync();
             return Ok(list.Select(p => new
             {
-                p.ServerId, serverName = _ssh.ServerName(p.ServerId), p.Name, p.AutoHeal, p.Desired, p.UpdatedAt, p.UpdatedBy
+                p.Id, p.ServerId, serverName = _ssh.ServerName(p.ServerId), p.Name, p.AutoHeal, p.Desired, p.UpdatedAt, p.UpdatedBy
             }));
         }
 
@@ -56,5 +67,36 @@ namespace NetOps.Api.Controllers
             _o.Enabled, _o.IntervalSeconds, _o.CpuThreshold, _o.RamThreshold, _o.DiskThreshold, _o.SustainedCycles,
             _o.ContainerCpuThreshold, _o.ContainerRamThreshold, _o.HealOnHighUsage, _o.MaxAttempts, _o.WindowMinutes, _o.BackoffSeconds
         });
+
+        // PUT api/Healing/policies/5  { autoHeal: true, desired: "Running" }
+        [Authorize(Roles = "Admin,Operator")]
+        [HttpPut("policies/{id:int}")]
+        public async Task<IActionResult> UpdatePolicy(int id, [FromBody] PolicyEditDto dto)
+        {
+            var p = await _db.ContainerPolicies.FindAsync(id);
+            if (p == null) return NotFound(new { message = "Không tìm thấy chính sách." });
+            if (dto.Desired != null && dto.Desired is not ("Running" or "Stopped"))
+                return BadRequest(new { message = "Trạng thái mong muốn phải là Running hoặc Stopped." });
+            if (dto.AutoHeal is bool a) p.AutoHeal = a;
+            if (dto.Desired != null) p.Desired = dto.Desired;
+            p.UpdatedAt = DateTime.UtcNow;
+            p.UpdatedBy = User.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value ?? "user";
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "container.policy", $"{p.ServerId}/{p.Name}", true, $"autoHeal={p.AutoHeal} desired={p.Desired}");
+            return Ok(new { message = "Đã cập nhật chính sách.", p.Id, p.AutoHeal, p.Desired });
+        }
+
+        // DELETE api/Healing/policies/5 -> xóa chính sách (container còn tồn tại thì lần đo sau sẽ tạo lại mặc định)
+        [Authorize(Roles = "Admin")]
+        [HttpDelete("policies/{id:int}")]
+        public async Task<IActionResult> DeletePolicy(int id)
+        {
+            var p = await _db.ContainerPolicies.FindAsync(id);
+            if (p == null) return NotFound(new { message = "Không tìm thấy chính sách." });
+            _db.ContainerPolicies.Remove(p);
+            await _db.SaveChangesAsync();
+            await _audit.LogAsync(User, "container.policy.delete", $"{p.ServerId}/{p.Name}", true);
+            return Ok(new { message = "Đã xóa chính sách." });
+        }
     }
 }

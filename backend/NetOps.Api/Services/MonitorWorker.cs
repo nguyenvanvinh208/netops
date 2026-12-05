@@ -17,16 +17,17 @@ namespace NetOps.Api.Services
         private readonly AlertEngine _alerts;
         private readonly HealingService _healing;
         private readonly Notifier _notify;
+        private readonly TelegramNotifier _tg;
         private readonly IServiceScopeFactory _scopes;
         private readonly HealingOptions _o;
         private readonly ILogger<MonitorWorker> _log;
         private DateTime _lastSample = DateTime.MinValue, _lastPrune = DateTime.MinValue;
 
         public MonitorWorker(ServerMonitor monitor, MonitorState state, AlertEngine alerts, HealingService healing,
-            Notifier notify, IServiceScopeFactory scopes, IOptions<HealingOptions> o, ILogger<MonitorWorker> log)
+            Notifier notify, TelegramNotifier tg, IServiceScopeFactory scopes, IOptions<HealingOptions> o, ILogger<MonitorWorker> log)
         {
             _monitor = monitor; _state = state; _alerts = alerts; _healing = healing;
-            _notify = notify; _scopes = scopes; _o = o.Value; _log = log;
+            _notify = notify; _tg = tg; _scopes = scopes; _o = o.Value; _log = log;
         }
 
         protected override async Task ExecuteAsync(CancellationToken ct)
@@ -51,6 +52,8 @@ namespace NetOps.Api.Services
             if (_monitor.Servers.Count == 0) return;
             var snaps = await _monitor.CollectAllAsync();
             _state.Set(snaps);
+            // đẩy số liệu xuống app TRƯỚC khi đụng database: Server 2 (DB) chết thì app vẫn thấy server nào đang chết
+            await _notify.Send("metrics", OverviewBuilder.Build(snaps, _o));
 
             using var scope = _scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -76,10 +79,13 @@ namespace NetOps.Api.Services
             var policies = await HealingService.SyncPoliciesAsync(db, snaps, _o.DefaultAutoHeal);
             var (opened, resolved) = await _alerts.EvaluateAsync(db, snaps, policies);
 
-            // 3) realtime: số liệu mới + cảnh báo
-            await _notify.Send("metrics", OverviewBuilder.Build(snaps, _o));
+            // 3) realtime: cảnh báo (+ Telegram cho cảnh báo nghiêm trọng – tới điện thoại kể cả khi app đang tắt)
             foreach (var a in opened.Concat(resolved))
                 await _notify.Send("alert", AlertEngine.Dto(a, Name(snaps, a.ServerId)));
+            foreach (var a in opened.Where(a => _tg.Wants(a.Severity)))
+                _tg.Send($"[NetOps] {(a.Severity == "critical" ? "NGHIÊM TRỌNG" : "CẢNH BÁO")}: {a.Title}\n{a.Message}\n{Name(snaps, a.ServerId)}{(a.Container != null ? " · " + a.Container : "")}");
+            foreach (var a in resolved.Where(a => _tg.Wants(a.Severity)))
+                _tg.Send($"[NetOps] Đã ổn: {a.Title} ({Name(snaps, a.ServerId)})");
 
             // 4) auto-healing
             await _healing.ProcessAsync(db, snaps, policies);
