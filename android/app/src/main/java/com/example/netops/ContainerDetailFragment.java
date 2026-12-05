@@ -44,7 +44,6 @@ public class ContainerDetailFragment extends BaseFragment {
 
     private void load() {
         Net.call(this, ApiClient.get().container(serverId, name), (Models.ContainerDetail r) -> {
-        Net.call(this, ApiClient.get().container(serverId, name), (Models.ContainerDetail r) -> {
             if (r == null) return;
             d = r;
             render();
