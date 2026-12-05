@@ -32,13 +32,14 @@ public final class Session {
     public static String resetToken;
 
     private static SharedPreferences prefs;
+    public static Context app;              // để dịch vụ nền / đăng xuất dùng
     private static boolean remember = true;
 
     public static String bearer() { return token == null ? "" : "Bearer " + token; }
 
     public static synchronized void init(Context c) {
         if (prefs != null) return;
-        Context app = c.getApplicationContext();
+        app = c.getApplicationContext();
         try {
             MasterKey mk = new MasterKey.Builder(app).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build();
             prefs = EncryptedSharedPreferences.create(app, "netops_session", mk,
@@ -87,6 +88,7 @@ public final class Session {
     public static void logout() {
         String rt = refreshToken;
         Realtime.get().stop();
+        if (app != null) com.example.netops.AlertService.stop(app);   // đăng xuất -> ngừng nhận cảnh báo nền
         profile = null;
         clear();
         if (rt == null) return;

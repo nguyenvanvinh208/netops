@@ -25,6 +25,10 @@ public class ProfileFragment extends BaseFragment {
         tap(R.id.pf_avatar_box, this::openSheet);
         tap(R.id.pf_link_ssh, () -> nav().go("sshkeys"));
         tap(R.id.pf_link_set, () -> nav().go("settings"));
+        tap(R.id.pf_link_infra, () -> nav().go("infra"));
+        // Viewer không xem được hạ tầng (API chỉ cho Admin / Operator)
+        v(R.id.pf_link_infra).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
+        v(R.id.pf_link_infra_div).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
         tap(R.id.pf_logout, () -> { Session.logout(); nav().replace("login"); });
         if (Session.profile != null) bind(Session.profile);
         Net.call(this, ApiClient.get().me(), (Models.Profile p) -> { if (p != null) { Session.profile = p; bind(p); } });

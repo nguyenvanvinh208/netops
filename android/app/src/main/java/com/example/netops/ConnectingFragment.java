@@ -102,7 +102,20 @@ public class ConnectingFragment extends BaseFragment {
         later(6000, () -> { if (step == 4) { next("Realtime unavailable · polling fallback"); finish(); } });
     }
 
-    private void finish() { later(450, () -> nav().replace("dashboard")); }
+    private void finish() {
+        final android.content.Context app = requireContext().getApplicationContext();   // lấy trước khi màn này bị thay
+        later(450, () -> {
+            // nhận cảnh báo cả khi đóng app (Foreground Service + SignalR, không dùng Firebase)
+            if (Store.notif) AlertService.setEnabled(app, true);
+            nav().replace("dashboard");
+            // đã bấm vào thông báo trước khi đăng nhập xong -> mở đúng màn đó
+            if (Store.pendingOpen != null) {
+                String open = Store.pendingOpen, a = Store.pendingArg;
+                Store.pendingOpen = null; Store.pendingArg = null;
+                nav().go(open, a);
+            }
+        });
+    }
 
     private void render() {
         int[] ok = {R.id.cn_s0_ok, R.id.cn_s1_ok, R.id.cn_s2_ok, R.id.cn_s3_ok};

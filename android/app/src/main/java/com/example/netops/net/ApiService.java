@@ -136,4 +136,32 @@ public interface ApiService {
 
     @GET("health")
     Call<ResponseBody> health();
+
+    // ----- hạ tầng -----
+    @GET("api/Infra/status")
+    Call<Models.InfraStatus> infraStatus();
+
+    @GET("api/Infra/servers")
+    Call<List<Models.InfraServer>> infraServers();
+
+    @GET("api/Infra/actions")
+    Call<List<Models.InfraAction>> infraActions(@Query("take") int take);
+
+    @POST("api/Infra/servers/{id}/actions")
+    Call<AuthModels.Msg> infraAct(@Path("id") int id, @Body Models.InfraActRequest body);
+
+    @POST("api/Infra/actions/{id}/approve")
+    Call<AuthModels.Msg> infraApprove(@Path("id") int id);
+
+    @POST("api/Infra/actions/{id}/reject")
+    Call<AuthModels.Msg> infraReject(@Path("id") int id);
+
+    @PUT("api/Infra/servers/{id}/policy")
+    Call<AuthModels.Msg> infraPolicy(@Path("id") int id, @Body java.util.Map<String, Object> body);
+
+    @POST("api/Infra/servers")
+    Call<AuthModels.Msg> infraCreate(@Body Models.InfraCreateRequest body);
+
+    @DELETE("api/Infra/servers/{id}")
+    Call<AuthModels.Msg> infraDelete(@Path("id") int id);
 }

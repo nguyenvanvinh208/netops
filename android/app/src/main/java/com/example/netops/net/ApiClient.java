@@ -62,7 +62,7 @@ public final class ApiClient {
     }
 
     /** Lấy JWT mới bằng refresh token (gọi đồng bộ, dùng chung cho HTTP và SignalR). */
-    static boolean refreshNow() throws IOException {
+    public static boolean refreshNow() throws IOException {
         synchronized (Session.class) {
             String rt = Session.refreshToken;
             if (rt == null) return false;
