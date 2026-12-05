@@ -148,6 +148,7 @@ public final class UI {
     }
 
     public static void chips(LinearLayout row, String[] opts, int selected, boolean fillWidth, float radiusDp, final IntCb cb) {
+        if (!fillWidth) scrollable(row);
         row.removeAllViews();
         for (int i = 0; i < opts.length; i++) {
             TextView t = (TextView) inflate(row, R.layout.item_chip);
@@ -162,6 +163,21 @@ public final class UI {
             t.setOnClickListener(x -> cb.on(idx));
             row.addView(t);
         }
+    }
+
+    /** Hàng chip không chia đều cột: bọc vào HorizontalScrollView để chip dài / chữ to không bị xuống dòng
+     *  hay bị đẩy ra ngoài màn hình (vuốt ngang để xem hết). Chỉ bọc 1 lần. */
+    private static void scrollable(LinearLayout row) {
+        if (!(row.getParent() instanceof ViewGroup) || row.getParent() instanceof android.widget.HorizontalScrollView) return;
+        ViewGroup p = (ViewGroup) row.getParent();
+        int idx = p.indexOfChild(row);
+        ViewGroup.LayoutParams lp = row.getLayoutParams();
+        p.removeViewAt(idx);
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(row.getContext());
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        hs.addView(row, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        p.addView(hs, idx, lp);
     }
 
     // ---------- o nhap lieu: vien sang + glow khi focus

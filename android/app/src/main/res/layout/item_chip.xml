@@ -7,6 +7,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:paddingHorizontal="16dp"
     android:gravity="center"
+    android:singleLine="true"
+    android:maxLines="1"
     style="@style/T.Med"
     android:textSize="13sp"
     android:textColor="@color/muted"
