@@ -1,0 +1,437 @@
+package com.example.netops;
+
+import android.content.Context;
+import android.text.Spanned;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.TextView;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Hai ngôn ngữ: Tiếng Việt / English (chọn ở Hồ sơ → Ngôn ngữ, lưu trên máy).
+ * Thuật ngữ chuyên ngành (CPU, RAM, Container, Docker, Deploy, Backup, Restore, SSH, Auto-healing...)
+ * giữ nguyên tiếng Anh ở cả 2 ngôn ngữ.
+ *
+ * Cách dùng:
+ *  - Chữ trong layout XML: tự dịch khi màn hình được tạo ({@link #apply(View)} trong BaseFragment).
+ *  - Chữ ghép trong code Java: bọc bằng I18n.t("..."). Câu không có trong từ điển giữ nguyên.
+ */
+public final class I18n {
+    private I18n() {}
+    private static final String PREF = "netops_ui", KEY = "lang";
+    public static final String VI = "vi", EN = "en";
+    private static String lang = VI;
+    private static boolean loaded;
+
+    /** Gọi khi khởi động Activity / Service để đọc ngôn ngữ đã lưu. */
+    public static void init(Context c) {
+        lang = c.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(KEY, VI);
+        loaded = true;
+    }
+
+    public static String lang() { return lang; }
+    public static boolean isEn() { return EN.equals(lang); }
+
+    public static void set(Context c, String l) {
+        lang = EN.equals(l) ? EN : VI;
+        c.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().putString(KEY, lang).apply();
+    }
+
+    /** Dịch 1 câu (giữ nguyên khoảng trắng đầu/cuối). Không có trong từ điển -> trả lại y nguyên. */
+    public static String t(String s) {
+        if (s == null) return null;
+        String core = s.trim();
+        if (core.isEmpty()) return s;
+        String[] p = MAP.get(core);
+        if (p == null) return s;
+        String rep = EN.equals(lang) ? p[0] : p[1];
+        if (rep.equals(core)) return s;
+        int a = s.indexOf(core);
+        return s.substring(0, a) + rep + s.substring(a + core.length());
+    }
+
+    /** Dịch toàn bộ chữ tĩnh (text + hint) trong 1 cây view vừa inflate từ layout. */
+    public static void apply(View v) {
+        if (v == null) return;
+        if (v instanceof TextView) {
+            TextView tv = (TextView) v;
+            CharSequence cs = tv.getText();
+            if (cs != null && !(cs instanceof Spanned) && cs.length() > 0) {
+                String s = cs.toString(), r = t(s);
+                if (!r.equals(s)) tv.setText(r);
+            }
+            CharSequence h = tv.getHint();
+            if (h != null && h.length() > 0) {
+                String s = h.toString(), r = t(s);
+                if (!r.equals(s)) tv.setHint(r);
+            }
+        }
+        if (v instanceof ViewGroup && !(v instanceof EditText)) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) apply(g.getChildAt(i));
+        }
+    }
+
+    // {english, tiếng việt} – tra được theo cả 2 chiều
+    private static final String[][] D = {
+            {"Acknowledge", "Xác nhận"},
+            {"Acknowledged", "Đã xác nhận"},
+            {"Active alerts", "Cảnh báo đang mở"},
+            {"Administrator account", "Tài khoản quản trị"},
+            {"Alert details", "Chi tiết cảnh báo"},
+            {"Alerts", "Cảnh báo"},
+            {"Alerts, theme, refresh rate", "Cảnh báo, giao diện, tần suất làm mới"},
+            {"App Settings", "Cài đặt ứng dụng"},
+            {"App preferences", "Tùy chọn ứng dụng"},
+            {"Authenticate to control your servers, containers and databases.", "Đăng nhập để điều khiển server, container và database."},
+            {"Auto-Healing thresholds", "Ngưỡng Auto-Healing"},
+            {"Automatic recovery log", "Nhật ký tự phục hồi"},
+            {"Back to login", "Quay lại đăng nhập"},
+            {"Base images", "Base image"},
+            {"CANCEL", "HỦY"},
+            {"CONFIRM", "XÁC NHẬN"},
+            {"CONFIRM PASSWORD", "XÁC NHẬN MẬT KHẨU"},
+            {"CONTAINER NAME", "TÊN CONTAINER"},
+            {"Peak CPU", "CPU cao nhất"},
+            {"CPU now", "CPU hiện tại"},
+            {"Min CPU", "CPU thấp nhất"},
+            {"Avg CPU", "CPU trung bình"},
+            {"RAM now", "RAM hiện tại"},
+            {"CRITICAL", "NGHIÊM TRỌNG"},
+            {"Cancel", "Hủy"},
+            {"Certificates & server access", "Chứng chỉ & quyền truy cập server"},
+            {"Certificates for server access", "Chứng chỉ truy cập server"},
+            {"Change avatar", "Đổi ảnh đại diện"},
+            {"Choose a strong password for your admin account.", "Chọn mật khẩu mạnh cho tài khoản quản trị."},
+            {"Choose the cluster you want to control", "Chọn cụm máy chủ bạn muốn điều khiển"},
+            {"Tap or drag on the chart to see the values at each point in time.", "Chạm hoặc kéo ngón tay trên biểu đồ để xem số liệu từng thời điểm."},
+            {"Dark mode", "Chế độ tối"},
+            {"Dark theme in use", "Đang dùng giao diện tối"},
+            {"Light theme in use", "Đang dùng giao diện sáng"},
+            {"Compress backup", "Nén backup"},
+            {"Configure & launch a container", "Cấu hình & chạy container"},
+            {"Connect to Environment", "Kết nối môi trường"},
+            {"Create new password", "Tạo mật khẩu mới"},
+            {"DISRUPTIVE ACTION", "THAO TÁC GÂY GIÁN ĐOẠN"},
+            {"Disconnect Server / Logout", "Ngắt kết nối / Đăng xuất"},
+            {"Done", "Xong"},
+            {"Download", "Tải xuống"},
+            {"Enable Auto-Healing policy", "Bật chính sách Auto-Healing"},
+            {"Enable Notifications", "Bật thông báo"},
+            {"End-to-end encrypted  ·  JWT  ·  TLS 1.3", "Mã hóa đầu cuối  ·  JWT  ·  TLS 1.3"},
+            {"Enter your admin email and we will send a 6-digit reset code.", "Nhập email quản trị, hệ thống sẽ gửi mã đặt lại gồm 6 số."},
+            {"Execute Deploy", "Thực hiện deploy"},
+            {"Expires", "Hết hạn"},
+            {"Fallback refresh rate", "Tần suất làm mới dự phòng"},
+            {"Forgot password?", "Quên mật khẩu?"},
+            {"Infrastructure", "Hạ tầng"},
+            {"Infrastructure control, in your pocket", "Điều khiển hạ tầng ngay trong túi bạn"},
+            {"Keys are uploaded and rotated on Web Admin. This app can only view status or revoke access.", "Key được tải lên và xoay vòng trên Web Admin. App chỉ xem trạng thái hoặc thu hồi quyền truy cập."},
+            {"Last backup", "Backup gần nhất"},
+            {"Last sync", "Đồng bộ gần nhất"},
+            {"Last used", "Dùng lần cuối"},
+            {"Login", "Đăng nhập"},
+            {"Peak moments", "Lúc cao nhất"},
+            {"Azure VMs · self-healing · scaling", "Máy ảo Azure · tự sửa · nâng cấp"},
+            {"Azure VMs, self-healing & scaling", "Máy ảo Azure, tự sửa & nâng cấp"},
+            {"Strong", "Mạnh"},
+            {"Weak", "Yếu"},
+            {"Fair", "Trung bình"},
+            {"Good", "Khá"},
+            {"NEW PASSWORD", "MẬT KHẨU MỚI"},
+            {"Needs attention", "Cần chú ý"},
+            {"New deployment", "Deploy mới"},
+            {"Newest first", "Mới nhất trước"},
+            {"No containers match your filter", "Không có container nào khớp bộ lọc"},
+            {"Open Terminal", "Mở Terminal"},
+            {"Overview", "Tổng quan"},
+            {"PASSWORD", "MẬT KHẨU"},
+            {"Password strength", "Độ mạnh mật khẩu"},
+            {"Password updated", "Đã cập nhật mật khẩu"},
+            {"Pick an icon for your admin profile", "Chọn biểu tượng cho hồ sơ quản trị"},
+            {"Profile", "Hồ sơ"},
+            {"Push alerts for incidents", "Nhận cảnh báo khi có sự cố"},
+            {"READ-ONLY CURRENT PERMISSIONS", "QUYỀN HIỆN TẠI (CHỈ XEM)"},
+            {"Read-only · managed on Web Admin", "Chỉ xem · quản lý trên Web Admin"},
+            {"Remember session", "Ghi nhớ phiên đăng nhập"},
+            {"Restart on crash · CPU > 85% · RAM > 90%", "Restart khi crash · CPU > 85% · RAM > 90%"},
+            {"Revoke Active Key", "Thu hồi key đang dùng"},
+            {"Running containers", "Container đang chạy"},
+            {"SCHEDULE", "LỊCH CHẠY"},
+            {"SECURED", "ĐÃ BẢO VỆ"},
+            {"SSH Key Manager", "Quản lý SSH Key"},
+            {"SSH into Container", "SSH vào container"},
+            {"SSH tunnel locked", "SSH tunnel đã khóa"},
+            {"STORAGE LOCATION", "NƠI LƯU TRỮ"},
+            {"Search containers…", "Tìm container…"},
+            {"Select environment", "Chọn môi trường"},
+            {"Send reset code", "Gửi mã đặt lại"},
+            {"Settings", "Cài đặt"},
+            {"Sign in to\nyour console", "Đăng nhập vào\nbảng điều khiển"},
+            {"Symbol", "Ký hiệu"},
+            {"Number", "Chữ số"},
+            {"Sync", "Đồng bộ"},
+            {"TARGET SERVER", "SERVER ĐÍCH"},
+            {"THIS DEVICE", "THIẾT BỊ NÀY"},
+            {"TIMELINE", "DÒNG THỜI GIAN"},
+            {"This device · Active now", "Thiết bị này · Đang hoạt động"},
+            {"Top containers by CPU", "Container dùng CPU nhiều nhất"},
+            {"Total size", "Tổng dung lượng"},
+            {"Trigger Backup", "Backup ngay"},
+            {"Trigger Instant DB Backup", "Backup database ngay"},
+            {"Update password", "Cập nhật mật khẩu"},
+            {"Used only if realtime (SignalR) drops", "Chỉ dùng khi mất kết nối realtime (SignalR)"},
+            {"Verifying JWT session token…", "Đang xác minh JWT session token…"},
+            {"View all", "Xem tất cả"},
+            {"You can now sign in to your console with your new password.", "Giờ bạn có thể đăng nhập bằng mật khẩu mới."},
+            {"recoveries today", "lần phục hồi hôm nay"},
+            {"restore points", "restore point"},
+            {"ACTIVE DEVICES", "THIẾT BỊ ĐANG ĐĂNG NHẬP"},
+            {"AUTHORIZED SERVERS", "SERVER ĐƯỢC CẤP QUYỀN"},
+            {"RBAC: FULL ACCESS", "RBAC: TOÀN QUYỀN"},
+            {"100% SUCCESS", "100% THÀNH CÔNG"},
+            {"100% VERIFIED", "100% ĐÃ XÁC MINH"},
+            {"8+ characters", "8+ ký tự"},
+            {"Mapped ports", "Port đã map"},
+            {"Language", "Ngôn ngữ"},
+            {"Loading…", "Đang tải…"},
+            {"Value", "Giá trị"},
+            {"State", "Trạng thái"},
+            {"Restarts", "Số lần restart"},
+            {"Ongoing", "Đang diễn ra"},
+            {"Downtime", "Thời gian gián đoạn"},
+            {"RESOLVED", "ĐÃ XỬ LÝ"},
+            {"Connecting to the server…", "Đang kết nối tới máy chủ…"},
+            {"Connection lost, retrying…", "Mất kết nối, đang thử lại…"},
+            {"Watching for alerts", "Đang theo dõi cảnh báo"},
+            {"NetOps stopped receiving alerts", "NetOps đã ngừng nhận cảnh báo"},
+            {"Session expired. Open the app and sign in again (turn on “Remember session”).", "Phiên đăng nhập hết hạn. Mở app và đăng nhập lại (bật “Remember session”)."},
+            {"Needs approval:", "Cần duyệt:"},
+            {"Auto-fixed:", "Đã tự xử lý:"},
+            {"Auto-fix failed:", "Tự xử lý thất bại:"},
+            {"Auto-fixing:", "Đang tự xử lý:"},
+            {"· a server is disconnected", "· có server mất kết nối"},
+            {"new alerts", "cảnh báo mới"},
+            {"Tap to see the alert list", "Bấm để xem danh sách cảnh báo"},
+            {"Critical:", "Nghiêm trọng:"},
+            {"Warning:", "Cảnh báo:"},
+            {"NetOps is monitoring", "NetOps đang giám sát"},
+            {"Persistent notification while NetOps watches for alerts with the app closed", "Thông báo cố định khi NetOps theo dõi cảnh báo lúc app đóng"},
+            {"Server disconnected, CPU/RAM/Disk over threshold, auto-recovery failed", "Server mất kết nối, CPU/RAM/Disk vượt ngưỡng, tự phục hồi thất bại"},
+            {"Proposals to resize, switch to a GPU VM or rebuild a server awaiting Admin approval", "Đề xuất đổi cỡ máy, chuyển máy GPU, dựng lại server chờ Admin duyệt"},
+            {"active incidents · live", "sự cố đang mở · trực tiếp"},
+            {"critical incidents · live", "sự cố nghiêm trọng · trực tiếp"},
+            {"resolved in the last 24h", "đã xử lý trong 24 giờ qua"},
+            {"All events", "Tất cả sự kiện"},
+            {"Critical", "Nghiêm trọng"},
+            {"Resolved", "Đã xử lý"},
+            {"No automatic recovery yet", "Chưa có lần tự phục hồi nào"},
+            {"No resolved incidents", "Chưa có sự cố nào được xử lý"},
+            {"All systems normal", "Mọi hệ thống bình thường"},
+            {"No alerts match this filter", "Không có cảnh báo nào khớp bộ lọc"},
+            {"· resolved", "· đã xử lý"},
+            {"Auto-healing is disabled on server", "Auto-healing đang tắt trên server"},
+            {"% SUCCESS", "% THÀNH CÔNG"},
+            {"Nothing to heal yet", "Chưa có gì cần tự sửa"},
+            {"Containers crashing or failing health checks will be restarted automatically.", "Container bị crash hoặc không qua health check sẽ được tự động restart."},
+            {"Restart failed (attempt", "Restart thất bại (lần"},
+            {"· recovered in", "· phục hồi sau"},
+            {"Local disk", "Ổ đĩa local"},
+            {"~/netops-backups on DB server · fastest restore", "~/netops-backups trên DB server · restore nhanh nhất"},
+            {"Hot tier · geo-redundant", "Hot tier · dự phòng địa lý"},
+            {"Cheaper storage · long retention", "Lưu trữ rẻ hơn · giữ lâu dài"},
+            {"No compression", "Không nén"},
+            {"Not configured on server (Backup__BlobSasUrl)", "Chưa cấu hình trên server (Backup__BlobSasUrl)"},
+            {"Schedule disabled", "Đã tắt lịch"},
+            {"Backup running…", "Đang chạy backup…"},
+            {"Only Admins can change the backup settings", "Chỉ Admin được đổi cấu hình backup"},
+            {"Saved · next run", "Đã lưu · lần chạy tới"},
+            {"The Viewer role cannot run backups", "Vai trò Viewer không được backup"},
+            {"Backup started…", "Đã bắt đầu backup…"},
+            {"Backup started", "Đã bắt đầu backup"},
+            {"Backup queued…", "Backup đang xếp hàng…"},
+            {"Runs every Sunday at", "Chạy mỗi Chủ nhật lúc"},
+            {"Runs on the 1st at", "Chạy ngày 1 hằng tháng lúc"},
+            {"Runs every day at", "Chạy mỗi ngày lúc"},
+            {"Next backup", "Backup tiếp theo"},
+            {"schedule off", "lịch đang tắt"},
+            {"Storage", "Lưu trữ"},
+            {"Connections", "Kết nối"},
+            {"This will stop and start the container on", "Container sẽ bị dừng rồi chạy lại trên"},
+            {". Active connections will drop for a few seconds.", ". Các kết nối đang mở sẽ bị ngắt vài giây."},
+            {"The container on", "Container trên"},
+            {"will stop. Auto-healing will NOT restart it until you start it again.", "sẽ dừng. Auto-healing sẽ KHÔNG tự restart cho tới khi bạn start lại."},
+            {"Digest copied", "Đã chép digest"},
+            {"The container no longer exists", "Container không còn tồn tại"},
+            {"of 1 vCPU core", "của 1 nhân vCPU"},
+            {"The Viewer role can only view", "Vai trò Viewer chỉ được xem"},
+            {"All servers", "Tất cả server"},
+            {"· loading…", "· đang tải…"},
+            {"Resolving API host…", "Đang tìm API host…"},
+            {"Establishing SSH to servers…", "Đang mở SSH tới các server…"},
+            {"Authenticating (JWT + RBAC)…", "Đang xác thực (JWT + RBAC)…"},
+            {"Opening SignalR channel…", "Đang mở kênh SignalR…"},
+            {"Connecting to", "Đang kết nối tới"},
+            {"API reachable ·", "API phản hồi ·"},
+            {"Cannot reach the API:", "Không kết nối được API:"},
+            {"servers online", "server online"},
+            {"Signed in as", "Đăng nhập với"},
+            {"Realtime connected", "Đã kết nối realtime"},
+            {"Realtime unavailable · polling fallback", "Không có realtime · chuyển sang hỏi định kỳ"},
+            {"Session expired", "Phiên đăng nhập hết hạn"},
+            {"Couldn't load Overview (", "Không tải được Overview ("},
+            {"Cannot reach the server", "Không kết nối được máy chủ"},
+            {"all online", "tất cả online"},
+            {"all running", "tất cả đang chạy"},
+            {"No issues detected on any server", "Không phát hiện vấn đề trên server nào"},
+            {"just now", "vừa xong"},
+            {"Invalid email", "Email không hợp lệ"},
+            {"Couldn't send the code", "Không gửi được mã"},
+            {"Enter your email and password", "Nhập email và mật khẩu"},
+            {"Email not verified, a new code has been sent", "Email chưa xác minh, đã gửi mã mới"},
+            {"Incorrect email or password", "Email hoặc mật khẩu không đúng"},
+            {"Server error (", "Lỗi máy chủ ("},
+            {"Your role isn't allowed to do this", "Vai trò của bạn không có quyền làm việc này"},
+            {"Server error", "Lỗi máy chủ"},
+            {"Password must be at least 8 characters, with letters and numbers", "Mật khẩu tối thiểu 8 ký tự, gồm chữ và số"},
+            {"Couldn't change the password", "Không đổi được mật khẩu"},
+            {"Two-factor verification", "Xác thực hai lớp"},
+            {"Code refreshes in", "Mã đổi sau"},
+            {"Verify & Continue", "Xác minh & tiếp tục"},
+            {"Use a backup code instead", "Dùng mã dự phòng"},
+            {"Enter all 6 digits", "Nhập đủ 6 số"},
+            {"Incorrect code", "Mã không đúng"},
+            {"If the email exists, a new code has been sent", "Nếu email tồn tại, mã mới đã được gửi"},
+            {"Couldn't resend", "Không gửi lại được"},
+            {"Email verified", "Đã xác minh email"},
+            {"Verification failed", "Xác minh thất bại"},
+            {"Code resent", "Đã gửi lại mã"},
+            {"Automatic recovery log ·", "Nhật ký tự phục hồi ·"},
+            {"Container images · loading…", "Container image · đang tải…"},
+            {"Syncing registry…", "Đang đồng bộ registry…"},
+            {"Registry synced ·", "Đã đồng bộ registry ·"},
+            {"Images on servers", "Image trên các server"},
+            {"Local Docker (servers)", "Docker local (các server)"},
+            {"Azure not connected:", "Chưa kết nối Azure:"},
+            {"Awaiting approval (", "Chờ duyệt ("},
+            {"ago", "trước"},
+            {"Reject", "Từ chối"},
+            {"Approve", "Duyệt"},
+            {"Recent actions", "Thao tác gần đây"},
+            {"no Azure VM linked", "chưa gắn máy ảo Azure"},
+            {"can't read the VM", "không đọc được máy ảo"},
+            {"· runs the API", "· máy chạy API"},
+            {"· created by NetOps", "· NetOps tạo"},
+            {"none", "không có"},
+            {"SSH connection lost", "Mất kết nối SSH"},
+            {"containers protected (reinstalled if missing)", "container được bảo vệ (tự cài lại nếu mất)"},
+            {"Missing containers:", "Thiếu container:"},
+            {"A container needs a GPU but this VM has none.", "Có container cần GPU nhưng máy không có GPU."},
+            {"Awaiting approval:", "Chờ duyệt:"},
+            {"Running:", "Đang chạy:"},
+            {"Auto start", "Tự bật lại"},
+            {"Auto rebuild", "Tự dựng lại"},
+            {"Auto reinstall containers", "Tự cài lại container"},
+            {"Restart VM", "Khởi động lại"},
+            {"Resize", "Đổi cỡ"},
+            {"Rebuild", "Dựng lại"},
+            {"Reinstall", "Cài lại"},
+            {"Delete server", "Xóa server"},
+            {"Sent", "Đã gửi"},
+            {"Approve:", "Duyệt:"},
+            {"Reject:", "Từ chối:"},
+            {"Only Admins can change the policy", "Chỉ Admin đổi được chính sách"},
+            {"Deletes the VM, disks and network card on Azure. This can't be undone.", "Xóa máy ảo, ổ đĩa và card mạng trên Azure. Không thể hoàn tác."},
+            {"Deleting", "Đang xóa"},
+            {"Couldn't load the VM sizes", "Chưa tải được danh sách cỡ máy"},
+            {"Current size:", "Cỡ hiện tại:"},
+            {"Azure not connected", "Chưa kết nối Azure"},
+            {"Create a new server", "Tạo server mới"},
+            {"Ubuntu + Docker, same VNet as Server 1, added to monitoring automatically (3–8 min, billed by Azure).", "Ubuntu + Docker, cùng VNet với Server 1, tự đưa vào giám sát (3–8 phút, có tính phí Azure)."},
+            {"VM name, e.g. netops-worker1", "tên máy ảo, vd netops-worker1"},
+            {"Empty Docker", "Docker trống"},
+            {"Role", "Vai trò"},
+            {"VM size", "Cỡ máy"},
+            {"Create server", "Tạo server"},
+            {"Name 3–41 chars: lowercase letters, digits, hyphens", "Tên 3–41 ký tự: chữ thường, số, dấu gạch ngang"},
+            {"Creating server", "Đang tạo server"},
+            {"The API VM is self-healed by the watchdog on Server 3", "Máy chạy API do watchdog trên Server 3 tự sửa"},
+            {"unknown", "không rõ"},
+            {"Application", "Ứng dụng"},
+            {"Awaiting approval", "Chờ duyệt"},
+            {"Database server", "Cơ sở dữ liệu"},
+            {"Scale: off", "Nâng cấp: tắt"},
+            {"Scale: auto", "Nâng cấp: tự động"},
+            {"Scale: suggest", "Nâng cấp: đề xuất"},
+            {"Restart", "Khởi động lại máy"},
+            {"The Viewer role cannot deploy", "Vai trò Viewer không được deploy"},
+            {"No images yet", "Chưa có image nào"},
+            {"Container name: letters, digits, - _ . (no spaces)", "Tên container: chữ, số, - _ . (không dấu cách)"},
+            {"on Server", "trên Server"},
+            {"loading images…", "đang tải image…"},
+            {"%.1f GB RAM free", "%.1f GB RAM trống"},
+            {"No data", "Không có số liệu"},
+            {"(VM off or not measured yet)", "(máy tắt hoặc chưa đo)"},
+            {"· peak", "· đỉnh"},
+            {"alert threshold 85%", "ngưỡng cảnh báo 85%"},
+            {"No history for this range yet (samples are stored every minute)", "Chưa có dữ liệu lịch sử cho khoảng này (mẫu được lưu mỗi phút)"},
+            {"Now", "Bây giờ"},
+            {"No data in this range.", "Chưa có số liệu trong khoảng này."},
+            {"Peak RAM", "RAM cao nhất"},
+            {"No time CPU went above", "Không có lần nào CPU vượt"},
+            {"% in this range ✓", "% trong khoảng này ✓"},
+            {"All", "Tất cả"},
+            {"times CPU went above", "lần CPU vượt"},
+            {"% (newest first)", "% (mới nhất trước)"},
+            {"Times CPU went above", "Các lần CPU vượt"},
+            {"% at", "% lúc"},
+            {"min  ·  peak", "phút  ·  cao nhất"},
+            {"Show less", "Thu gọn"},
+            {"Show all (", "Xem tất cả ("},
+            {"today", "hôm nay"},
+            {"yesterday", "hôm qua"},
+            {"on", "ngày"},
+            {"Let NetOps run in the background?", "Cho NetOps chạy nền?"},
+            {"To receive alerts while the app is closed without Firebase, NetOps keeps a background connection. Please allow it to ignore battery optimisation, otherwise the phone may cut the connection when the screen is off.", "Để nhận cảnh báo khi đóng app mà không dùng Firebase, NetOps giữ một kết nối nền. Hãy cho phép bỏ tối ưu pin, nếu không máy có thể ngắt kết nối khi màn hình tắt."},
+            {"You can change this later in Settings > Battery", "Có thể đổi lại trong Cài đặt > Pin"},
+            {"This device", "Thiết bị này"},
+            {"This device · signed in", "Thiết bị này · đăng nhập"},
+            {"Last seen", "Hoạt động lần cuối"},
+            {"ago · tap to sign out", "trước · bấm để đăng xuất"},
+            {"Sign out", "Đăng xuất"},
+            {"That device will need to log in again.", "Thiết bị đó sẽ phải đăng nhập lại."},
+            {"Signed out", "Đã đăng xuất"},
+            {"Avatar saved", "Đã lưu ảnh đại diện"},
+            {"Restoring backup #", "Đang restore backup #"},
+            {"Only Admins can restore a database", "Chỉ Admin được khôi phục database"},
+            {". Data written after that time will be lost.", ". Dữ liệu ghi sau thời điểm đó sẽ mất."},
+            {"Restore started", "Đã bắt đầu restore"},
+            {"The Viewer role cannot download backups", "Vai trò Viewer không được tải backup"},
+            {"Downloading", "Đang tải"},
+            {"Fingerprint copied", "Đã chép fingerprint"},
+            {"used by NetOps backend", "dùng bởi backend NetOps"},
+            {"Keys are uploaded on Web Admin (POST api/SshKeys). Revoking removes the key from ~/.ssh/authorized_keys on every server.", "Key được tải lên trên Web Admin (POST api/SshKeys). Thu hồi sẽ xóa key khỏi ~/.ssh/authorized_keys trên mọi server."},
+            {"No user key uploaded yet. The system key is used by NetOps to monitor servers and cannot be revoked from the app.", "Chưa có key người dùng nào. Key hệ thống được NetOps dùng để giám sát server và không thể thu hồi từ app."},
+            {"Revoke", "Thu hồi"},
+            {"System keys can't be revoked from the app", "Key hệ thống không thể thu hồi từ app"},
+            {"Only Admins can revoke keys", "Chỉ Admin được thu hồi key"},
+            {"This key will be removed from ~/.ssh/authorized_keys on all servers. Anyone using it loses SSH access immediately.", "Key sẽ bị xóa khỏi ~/.ssh/authorized_keys trên mọi server. Ai đang dùng key sẽ mất quyền SSH ngay."},
+            {"Key revoked", "Đã thu hồi key"},
+            {"SSH · streaming logs", "SSH · đang stream log"},
+            {"SSH · paused (CTRL to resume)", "SSH · tạm dừng (CTRL để tiếp tục)"},
+            {"[netops] realtime not connected, retrying in a few seconds", "[netops] realtime chưa kết nối, thử lại sau vài giây"},
+            {".\nIt can take a minute to arrive.", ".\nCó thể mất một phút để nhận được."},
+            {"Scale:", "Nâng cấp:"},
+            {"off", "tắt"},
+            {"auto", "tự động"},
+            {"suggest", "đề xuất"},
+            {"Vietnamese", "Tiếng Việt"}
+    };
+    private static final Map<String, String[]> MAP = new HashMap<>();
+    static {
+        for (String[] p : D) { MAP.put(p[0], p); MAP.put(p[1], p); }
+    }
+}

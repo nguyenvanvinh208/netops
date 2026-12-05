@@ -24,21 +24,21 @@ public final class Net {
                 String msg;
                 if (r.code() == 401) {
                     Session.clear();
-                    Store.say("Phiên đăng nhập hết hạn");
+                    Store.say(I18n.t("Phiên đăng nhập hết hạn"));
                     Nav.get().replace("login");
                     return;
                 } else if (r.code() == 403) {
                     String m = AuthModels.err(r).message;   // errorBody chỉ đọc được 1 lần
-                    msg = m != null ? m : "Vai trò của bạn không có quyền làm việc này";
+                    msg = m != null ? m : I18n.t("Vai trò của bạn không có quyền làm việc này");
                 } else {
-                    msg = AuthModels.errText(r, "Lỗi máy chủ");
+                    msg = AuthModels.errText(r, I18n.t("Lỗi máy chủ"));
                 }
                 if (fail != null) fail.on(r.code(), msg); else Store.say(msg);
             }
 
             @Override public void onFailure(Call<T> c, Throwable t) {
                 if (f != null && !f.isAdded()) return;
-                if (fail != null) fail.on(0, "Không kết nối được máy chủ"); else Store.say("Không kết nối được máy chủ");
+                if (fail != null) fail.on(0, I18n.t("Không kết nối được máy chủ")); else Store.say(I18n.t("Không kết nối được máy chủ"));
             }
         });
     }

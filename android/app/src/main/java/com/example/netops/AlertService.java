@@ -54,14 +54,14 @@ public class AlertService extends Service {
     private final Gson gson = new Gson();
     private final Set<String> seenInfra = new HashSet<>();
     private boolean started, listening;
-    private String ongoingText = "Đang kết nối tới máy chủ…";
+    private String ongoingText = I18n.t("Đang kết nối tới máy chủ…");
 
     private final Realtime.Listener onAlert = this::onAlert;
     private final Realtime.Listener onInfra = this::onInfra;
     private final Realtime.Listener onMetrics = this::onMetrics;
     private final Realtime.StateListener onState = connected -> {
-        if (!connected) setOngoing("Mất kết nối, đang thử lại…");
-        else { setOngoing("Đang theo dõi cảnh báo"); catchUp(); }
+        if (!connected) setOngoing(I18n.t("Mất kết nối, đang thử lại…"));
+        else { setOngoing(I18n.t("Đang theo dõi cảnh báo")); catchUp(); }
     };
     private final Runnable periodic = new Runnable() {
         @Override public void run() { catchUp(); main.postDelayed(this, CATCH_UP_MS); }
@@ -89,6 +89,7 @@ public class AlertService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
+        I18n.init(this);
         createChannels(this);
     }
 
@@ -140,7 +141,7 @@ public class AlertService extends Service {
     }
 
     private void needLogin() {
-        post(CH_WARNING, 9, "NetOps đã ngừng nhận cảnh báo", "Phiên đăng nhập hết hạn. Mở app và đăng nhập lại (bật “Remember session”).", null, null);
+        post(CH_WARNING, 9, I18n.t("NetOps đã ngừng nhận cảnh báo"), I18n.t("Phiên đăng nhập hết hạn. Mở app và đăng nhập lại (bật “Remember session”)."), null, null);
         stopSelf();
     }
 
@@ -158,13 +159,13 @@ public class AlertService extends Service {
         Models.InfraAction a = parse(payload, Models.InfraAction.class);
         if (a == null || !seenInfra.add(a.id + ":" + a.status)) return;
         if (a.waiting() && Session.isAdmin()) {
-            post(CH_INFRA, 5000 + a.id, "Cần duyệt: " + a.title, a.serverName + " · " + a.reason, "infra", null);
+            post(CH_INFRA, 5000 + a.id, I18n.t("Cần duyệt: ") + a.title, a.serverName + " · " + a.reason, "infra", null);
         } else if ("auto".equals(a.trigger) && ("Success".equals(a.status) || "Failed".equals(a.status))) {
             boolean ok = "Success".equals(a.status);
-            post(ok ? CH_WARNING : CH_CRITICAL, 5000 + a.id, (ok ? "Đã tự xử lý: " : "Tự xử lý thất bại: ") + a.title,
+            post(ok ? CH_WARNING : CH_CRITICAL, 5000 + a.id, (ok ? I18n.t("Đã tự xử lý: ") : I18n.t("Tự xử lý thất bại: ")) + a.title,
                     a.serverName + (a.lastLog != null ? " · " + a.lastLog : ""), "infra", null);
         } else if ("auto".equals(a.trigger) && "Running".equals(a.status)) {
-            post(CH_WARNING, 5000 + a.id, "Đang tự xử lý: " + a.title, a.serverName + " · " + a.reason, "infra", null);
+            post(CH_WARNING, 5000 + a.id, I18n.t("Đang tự xử lý: ") + a.title, a.serverName + " · " + a.reason, "infra", null);
         }
     }
 
@@ -173,7 +174,7 @@ public class AlertService extends Service {
         if (o == null || o.servers == null) return;
         int up = 0;
         for (Models.ServerDto s : o.servers) if (DashboardFragment.isUp(s)) up++;
-        String t = up + "/" + o.servers.size() + " server online" + (up < o.servers.size() ? " · có server mất kết nối" : "");
+        String t = up + "/" + o.servers.size() + I18n.t(" server online") + (up < o.servers.size() ? I18n.t(" · có server mất kết nối") : "");
         if (!t.equals(ongoingText)) setOngoing(t);
     }
 
@@ -194,7 +195,7 @@ public class AlertService extends Service {
                 main.post(() -> {
                     if (last < 0) { setLastAlertId(newMax); return; }    // lần đầu: chỉ ghi mốc, không dội thông báo cũ
                     setLastAlertId(newMax);
-                    if (fresh.size() > 4) post(CH_CRITICAL, 999, fresh.size() + " cảnh báo mới", "Bấm để xem danh sách cảnh báo", "alerts", null);
+                    if (fresh.size() > 4) post(CH_CRITICAL, 999, fresh.size() + I18n.t(" cảnh báo mới"), I18n.t("Bấm để xem danh sách cảnh báo"), "alerts", null);
                     else for (Models.AlertDto a : fresh) showAlert(a);
                 });
             } catch (Exception ignored) { }
@@ -209,7 +210,7 @@ public class AlertService extends Service {
 
     private void showAlert(Models.AlertDto a) {
         String where = a.serverName + (a.container != null ? " · " + a.container : "");
-        post(a.critical() ? CH_CRITICAL : CH_WARNING, 1000 + a.id, (a.critical() ? "Nghiêm trọng: " : "Cảnh báo: ") + a.title,
+        post(a.critical() ? CH_CRITICAL : CH_WARNING, 1000 + a.id, (a.critical() ? I18n.t("Nghiêm trọng: ") : I18n.t("Cảnh báo: ")) + a.title,
                 where + (a.message != null ? "\n" + a.message : ""), "alertdetail", String.valueOf(a.id));
     }
 
@@ -231,7 +232,7 @@ public class AlertService extends Service {
     private Notification ongoing() {
         return new NotificationCompat.Builder(this, CH_MONITOR)
                 .setSmallIcon(R.drawable.ic_shield)
-                .setContentTitle("NetOps đang giám sát")
+                .setContentTitle(I18n.t("NetOps đang giám sát"))
                 .setContentText(ongoingText)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
@@ -256,13 +257,13 @@ public class AlertService extends Service {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
         NotificationChannel mon = new NotificationChannel(CH_MONITOR, "Giám sát nền", NotificationManager.IMPORTANCE_MIN);
-        mon.setDescription("Thông báo cố định khi NetOps theo dõi cảnh báo lúc app đóng");
+        mon.setDescription(I18n.t("Thông báo cố định khi NetOps theo dõi cảnh báo lúc app đóng"));
         NotificationChannel crit = new NotificationChannel(CH_CRITICAL, "Cảnh báo nghiêm trọng", NotificationManager.IMPORTANCE_HIGH);
-        crit.setDescription("Server mất kết nối, CPU/RAM/Disk vượt ngưỡng, tự phục hồi thất bại");
+        crit.setDescription(I18n.t("Server mất kết nối, CPU/RAM/Disk vượt ngưỡng, tự phục hồi thất bại"));
         crit.enableVibration(true);
         NotificationChannel warn = new NotificationChannel(CH_WARNING, "Cảnh báo thường", NotificationManager.IMPORTANCE_DEFAULT);
         NotificationChannel infra = new NotificationChannel(CH_INFRA, "Hạ tầng cần duyệt", NotificationManager.IMPORTANCE_HIGH);
-        infra.setDescription("Đề xuất đổi cỡ máy, chuyển máy GPU, dựng lại server chờ Admin duyệt");
+        infra.setDescription(I18n.t("Đề xuất đổi cỡ máy, chuyển máy GPU, dựng lại server chờ Admin duyệt"));
         nm.createNotificationChannel(mon);
         nm.createNotificationChannel(crit);
         nm.createNotificationChannel(warn);

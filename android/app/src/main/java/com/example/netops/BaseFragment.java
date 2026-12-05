@@ -36,6 +36,7 @@ public abstract class BaseFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        I18n.apply(root);                 // dịch chữ tĩnh trong layout theo ngôn ngữ đã chọn
         View back = root.findViewById(R.id.hdr_back);
         if (back != null) back.setOnClickListener(x -> nav().back());
         init();

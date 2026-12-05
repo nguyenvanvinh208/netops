@@ -51,10 +51,10 @@ public class RestoreFragment extends DbBaseFragment {
         ((RingView) v(R.id.rs_ring)).setProgress(Math.min(1f, n / 30f));
         ((TextView) v(R.id.rs_num)).setText(data == null ? "–" : String.valueOf(n));
         ((TextView) v(R.id.rs_sub)).setText(data == null ? "loading…"
-                : "Latest " + (data.latestAt == null ? "never" : Fmt.ago(data.latestAt) + " ago") + " · Total " + data.totalSize);
+                : "Latest " + (data.latestAt == null ? "never" : Fmt.ago(data.latestAt) + I18n.t(" ago")) + " · Total " + data.totalSize);
 
         if (db.restore != null && "Running".equals(db.restore.status))
-            ((TextView) v(R.id.rs_sub)).setText("Restoring backup #" + db.restore.backupId + "…");
+            ((TextView) v(R.id.rs_sub)).setText(I18n.t("Restoring backup #") + db.restore.backupId + "…");
 
         LinearLayout list = v(R.id.rs_list);
         list.removeAllViews();
@@ -77,10 +77,10 @@ public class RestoreFragment extends DbBaseFragment {
             View restore = it.findViewById(R.id.sn_restore), download = it.findViewById(R.id.sn_download);
             boolean canRestore = ok && Session.isAdmin();
             styleBtn(restore, "restore", canRestore ? C.CYAN : C.DIM, "Restore", false, 12);
-            styleBtn(download, "download", ok && Session.canOperate() ? C.TEXT : C.DIM, "Download", false, 12);
+            styleBtn(download, "download", ok && Session.canOperate() ? C.TEXT : C.DIM, I18n.t("Download"), false, 12);
             restore.setOnClickListener(x -> {
                 if (!ok) return;
-                if (!Session.isAdmin()) { Store.say("Chỉ Admin được khôi phục database"); return; }
+                if (!Session.isAdmin()) { Store.say(I18n.t("Chỉ Admin được khôi phục database")); return; }
                 confirmRestore(db, s);
             });
             download.setOnClickListener(x -> { if (ok) download(s); });
@@ -91,17 +91,17 @@ public class RestoreFragment extends DbBaseFragment {
     private void confirmRestore(final Models.DbInfo db, final Models.BackupDto s) {
         ConfirmDialog.generic(act(), "Restore " + db.name + "?",
                 "The database \"" + db.database + "\" will be replaced with the backup from " + Fmt.day(s.startedAt)
-                        + ". Data written after that time will be lost.",
+                        + I18n.t(". Data written after that time will be lost."),
                 s.fileName + " · " + s.size, "restore",
                 () -> Net.call(this, ApiClient.get().restore(s.id), (AuthModels.Msg m) -> {
-                    Store.say(m != null && m.message != null ? m.message : "Restore started");
+                    Store.say(m != null && m.message != null ? m.message : I18n.t("Restore started"));
                     reloadDbs();
                 }));
     }
 
     /** Tải file backup về thư mục Download của máy (DownloadManager, kèm JWT). */
     private void download(final Models.BackupDto s) {
-        if (!Session.canOperate()) { Store.say("Vai trò Viewer không được tải backup"); return; }
+        if (!Session.canOperate()) { Store.say(I18n.t("Vai trò Viewer không được tải backup")); return; }
         // gọi 1 API nhẹ trước để chắc chắn JWT còn hạn (Authenticator tự refresh nếu cần)
         Net.call(this, ApiClient.get().me(), (Models.Profile p) -> {
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(ApiClient.BASE_URL + "api/Backups/" + s.id + "/download"));
@@ -112,7 +112,7 @@ public class RestoreFragment extends DbBaseFragment {
             req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, s.fileName);
             DownloadManager dm = (DownloadManager) requireContext().getSystemService(Context.DOWNLOAD_SERVICE);
             dm.enqueue(req);
-            Store.say("Downloading " + s.fileName + " → Downloads");
+            Store.say(I18n.t("Downloading ") + s.fileName + " → Downloads");
         });
     }
 }

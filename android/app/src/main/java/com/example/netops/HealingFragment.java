@@ -23,11 +23,11 @@ public class HealingFragment extends BaseFragment {
     }
 
     private void render(Models.HealingResp r) {
-        ((TextView) v(R.id.hdr_sub)).setText(r.enabled ? "Automatic recovery log · " + r.total + " total" : "Auto-healing is disabled on server");
+        ((TextView) v(R.id.hdr_sub)).setText(r.enabled ? I18n.t("Automatic recovery log · ") + r.total + " total" : I18n.t("Auto-healing is disabled on server"));
         ((TextView) v(R.id.hl_count)).setText(String.valueOf(r.today));
         int rate = (int) Math.round(r.successRate);
         int col = rate >= 90 ? C.GREEN : rate >= 60 ? C.AMBER : C.RED;
-        UI.pill((TextView) v(R.id.hl_rate), rate + "% SUCCESS", col);
+        UI.pill((TextView) v(R.id.hl_rate), rate + I18n.t("% SUCCESS"), col);
         ((RingView) v(R.id.hl_ring)).setProgress(r.today == 0 ? 1f : rate / 100f);
 
         LinearLayout list = v(R.id.hl_list);
@@ -36,8 +36,8 @@ public class HealingFragment extends BaseFragment {
             View it = UI.inflate(list, R.layout.item_heal);
             UI.tint(it.findViewById(R.id.hl_tile), C.GREEN, 12);
             UI.icon((ImageView) it.findViewById(R.id.hl_icon), "check", C.GREEN);
-            ((TextView) it.findViewById(R.id.hl_title)).setText("Nothing to heal yet");
-            ((TextView) it.findViewById(R.id.hl_desc)).setText("Containers crashing or failing health checks will be restarted automatically.");
+            ((TextView) it.findViewById(R.id.hl_title)).setText(I18n.t("Nothing to heal yet"));
+            ((TextView) it.findViewById(R.id.hl_desc)).setText(I18n.t("Containers crashing or failing health checks will be restarted automatically."));
             ((TextView) it.findViewById(R.id.hl_time)).setText("");
             list.addView(it);
             return;
@@ -47,14 +47,14 @@ public class HealingFragment extends BaseFragment {
             int c = ok ? C.CYAN : gaveUp ? C.RED : C.AMBER;
             String icon = gaveUp ? "warn" : "start".equals(e.action) ? "play" : "restart";
             String title = gaveUp ? "Auto-heal stopped" : ok ? ("start".equals(e.action) ? "Container started" : "Container restarted")
-                    : "Restart failed (attempt " + e.attempt + ")";
+                    : I18n.t("Restart failed (attempt ") + e.attempt + ")";
             View it = UI.inflate(list, R.layout.item_heal);
             UI.tint(it.findViewById(R.id.hl_tile), c, 12);
             UI.icon((ImageView) it.findViewById(R.id.hl_icon), icon, c);
             ((TextView) it.findViewById(R.id.hl_title)).setText(title);
             ((TextView) it.findViewById(R.id.hl_desc)).setText(e.message);
             String when = Fmt.time(e.createdAt) + " · " + e.serverName;
-            if (ok) when += " · recovered in " + Math.round(e.durationSeconds) + "s";
+            if (ok) when += I18n.t(" · recovered in ") + Math.round(e.durationSeconds) + "s";
             ((TextView) it.findViewById(R.id.hl_time)).setText(when);
             final String target = e.serverId + "/" + e.container;
             it.setOnClickListener(x -> nav().go("container", target));

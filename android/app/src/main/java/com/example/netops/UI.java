@@ -114,6 +114,12 @@ public final class UI {
     }
 
     public static View inflate(ViewGroup parent, int layout) {
+        View v0 = inflateRaw(parent, layout);
+        I18n.apply(v0);                   // dòng/ô trong danh sách cũng được dịch
+        return v0;
+    }
+
+    private static View inflateRaw(ViewGroup parent, int layout) {
         return LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
     }
 

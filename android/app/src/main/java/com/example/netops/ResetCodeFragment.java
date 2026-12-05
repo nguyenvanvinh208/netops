@@ -23,7 +23,7 @@ public class ResetCodeFragment extends OtpFragment {
 
     @Override protected void onVerify() {
         final String code = enteredCode();
-        if (code.length() < 6) { Store.say("Nhập đủ 6 số"); return; }
+        if (code.length() < 6) { Store.say(I18n.t("Nhập đủ 6 số")); return; }
         if (busy) return;
         busy = true;
         ApiClient.plain().verifyResetCode(new AuthModels.VerifyResetRequest(Session.pendingEmail, code)).enqueue(new Callback<AuthModels.ResetGrant>() {
@@ -34,12 +34,12 @@ public class ResetCodeFragment extends OtpFragment {
                     Session.resetToken = r.body().resetToken;
                     nav().go("newpass");
                 } else {
-                    Store.say(AuthModels.errText(r, "Mã không đúng"));
+                    Store.say(AuthModels.errText(r, I18n.t("Mã không đúng")));
                 }
             }
             @Override public void onFailure(Call<AuthModels.ResetGrant> call, Throwable t) {
                 busy = false;
-                if (isAdded()) Store.say("Không kết nối được máy chủ");
+                if (isAdded()) Store.say(I18n.t("Không kết nối được máy chủ"));
             }
         });
     }
@@ -48,11 +48,11 @@ public class ResetCodeFragment extends OtpFragment {
         ApiClient.plain().forgotPassword(new AuthModels.EmailRequest(Session.pendingEmail)).enqueue(new Callback<AuthModels.Msg>() {
             @Override public void onResponse(Call<AuthModels.Msg> call, Response<AuthModels.Msg> r) {
                 if (!isAdded()) return;
-                if (r.isSuccessful()) { restartTimer(); Store.say("Nếu email tồn tại, mã mới đã được gửi"); }
-                else Store.say(AuthModels.errText(r, "Không gửi lại được"));
+                if (r.isSuccessful()) { restartTimer(); Store.say(I18n.t("Nếu email tồn tại, mã mới đã được gửi")); }
+                else Store.say(AuthModels.errText(r, I18n.t("Không gửi lại được")));
             }
             @Override public void onFailure(Call<AuthModels.Msg> call, Throwable t) {
-                if (isAdded()) Store.say("Không kết nối được máy chủ");
+                if (isAdded()) Store.say(I18n.t("Không kết nối được máy chủ"));
             }
         });
     }

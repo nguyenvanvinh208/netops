@@ -14,11 +14,11 @@ public class OtpFragment extends BaseFragment {
     private EditText et;
     private ViewGroup[] boxes = new ViewGroup[6];
 
-    protected String title() { return "Two-factor verification"; }
+    protected String title() { return I18n.t("Two-factor verification"); }
     protected String body() { return "Enter the 6-digit code from your\nAuthenticator app to continue."; }
-    protected String timerLabel() { return "Code refreshes in"; }
-    protected String btnText() { return "Verify & Continue"; }
-    protected String linkText() { return "Use a backup code instead"; }
+    protected String timerLabel() { return I18n.t("Code refreshes in"); }
+    protected String btnText() { return I18n.t("Verify & Continue"); }
+    protected String linkText() { return I18n.t("Use a backup code instead"); }
     protected int boxStroke() { return C.STROKE; }
     protected void onVerify() { nav().go("env"); }
     /** Mã điền sẵn (bản 2FA mẫu dùng "482"; các màn mã thật để rỗng). */

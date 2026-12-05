@@ -20,7 +20,7 @@ public class SshKeysFragment extends BaseFragment {
     @Override protected void init() {
         tap(R.id.ssh_copy, () -> {
             String fp = active != null ? active.fingerprint : data != null && data.systemKey != null ? data.systemKey.fingerprint : null;
-            if (fp != null) { UI.copy(requireContext(), fp); Store.say("Fingerprint copied"); }
+            if (fp != null) { UI.copy(requireContext(), fp); Store.say(I18n.t("Fingerprint copied")); }
         });
         tap(R.id.ssh_revoke, this::revoke);
         load();
@@ -52,14 +52,14 @@ public class SshKeysFragment extends BaseFragment {
         ((TextView) v(R.id.ssh_key_name)).setText(user ? active.name : "NETOPS-MONITOR (SYSTEM)");
         String type = user ? active.keyType : sys != null ? sys.keyType : "";
         ((TextView) v(R.id.ssh_key_sub)).setText(type.replace("ssh-", "").toUpperCase() + " · "
-                + (user ? "added " + Fmt.date(active.createdAt) + (active.createdBy != null ? " by " + active.createdBy : "") : "used by NetOps backend"));
+                + (user ? "added " + Fmt.date(active.createdAt) + (active.createdBy != null ? " by " + active.createdBy : "") : I18n.t("used by NetOps backend")));
         chip((TextView) v(R.id.ssh_key_chip), "CONNECTED", C.GREEN, false);
         String fp = user ? active.fingerprint : sys != null ? sys.fingerprint : "—";
         ((TextView) v(R.id.ssh_fp)).setText(fp.length() > 22 ? fp.substring(0, 16) + "…" + fp.substring(fp.length() - 4) : fp);
 
         String lastCheck = null;
         if (sys != null && sys.servers != null) for (Models.KeyServer s : sys.servers) if (s.lastCheck != null) lastCheck = s.lastCheck;
-        ((TextView) v(R.id.ssh_last)).setText(user ? "—" : lastCheck == null ? "—" : Fmt.ago(lastCheck) + " ago");
+        ((TextView) v(R.id.ssh_last)).setText(user ? "—" : lastCheck == null ? "—" : Fmt.ago(lastCheck) + I18n.t(" ago"));
         ((TextView) v(R.id.ssh_exp)).setText(user && active.expiresAt != null ? Fmt.date(active.expiresAt) : "never");
 
         // 2 server: quyền truy cập thật = SSH được (đo bởi MonitorWorker)
@@ -78,22 +78,22 @@ public class SshKeysFragment extends BaseFragment {
         }
 
         ((TextView) v(R.id.ssh_note)).setText(user
-                ? "Keys are uploaded on Web Admin (POST api/SshKeys). Revoking removes the key from ~/.ssh/authorized_keys on every server."
-                : "No user key uploaded yet. The system key is used by NetOps to monitor servers and cannot be revoked from the app.");
+                ? I18n.t("Keys are uploaded on Web Admin (POST api/SshKeys). Revoking removes the key from ~/.ssh/authorized_keys on every server.")
+                : I18n.t("No user key uploaded yet. The system key is used by NetOps to monitor servers and cannot be revoked from the app."));
         boolean canRevoke = user && Session.isAdmin();
         DbBaseFragment.styleBtn(v(R.id.ssh_revoke), "trash", canRevoke ? C.RED : C.DIM,
-                user ? "Revoke " + active.name : "Revoke Active Key", false, 16);
+                user ? I18n.t("Revoke ") + active.name : I18n.t("Revoke Active Key"), false, 16);
     }
 
     private void revoke() {
-        if (active == null) { Store.say("Key hệ thống không thể thu hồi từ app"); return; }
-        if (!Session.isAdmin()) { Store.say("Chỉ Admin được thu hồi key"); return; }
+        if (active == null) { Store.say(I18n.t("Key hệ thống không thể thu hồi từ app")); return; }
+        if (!Session.isAdmin()) { Store.say(I18n.t("Chỉ Admin được thu hồi key")); return; }
         final Models.SshKey k = active;
-        ConfirmDialog.generic(act(), "Revoke " + k.name + "?",
-                "This key will be removed from ~/.ssh/authorized_keys on all servers. Anyone using it loses SSH access immediately.",
+        ConfirmDialog.generic(act(), I18n.t("Revoke ") + k.name + "?",
+                I18n.t("This key will be removed from ~/.ssh/authorized_keys on all servers. Anyone using it loses SSH access immediately."),
                 k.fingerprint, "trash",
                 () -> Net.call(this, ApiClient.get().revokeKey(k.id), (AuthModels.Msg m) -> {
-                    Store.say(m != null && m.message != null ? m.message : "Key revoked");
+                    Store.say(m != null && m.message != null ? m.message : I18n.t("Key revoked"));
                     load();
                 }));
     }

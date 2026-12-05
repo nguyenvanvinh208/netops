@@ -37,12 +37,12 @@ public class ForgotFragment extends BaseFragment {
                     Session.pendingEmail = email;
                     nav().go("resetcode");
                 } else {
-                    Store.say(AuthModels.errText(r, "Không gửi được mã"));
+                    Store.say(AuthModels.errText(r, I18n.t("Không gửi được mã")));
                 }
             }
             @Override public void onFailure(Call<AuthModels.Msg> call, Throwable t) {
                 busy = false;
-                if (isAdded()) Store.say("Không kết nối được máy chủ");
+                if (isAdded()) Store.say(I18n.t("Không kết nối được máy chủ"));
             }
         });
     }

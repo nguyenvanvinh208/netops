@@ -16,7 +16,7 @@ public class VerifyEmailFragment extends OtpFragment {
 
     @Override protected String title() { return "Verify your email"; }
     @Override protected String body() { return "We sent a 6-digit code to " + Session.mask(Session.pendingEmail)
-            + ".\nIt can take a minute to arrive."; }
+            + I18n.t(".\nIt can take a minute to arrive."); }
     @Override protected String timerLabel() { return "Code expires in"; }
     @Override protected String btnText() { return "Verify & Continue"; }
     @Override protected String linkText() { return "Resend code"; }
@@ -26,7 +26,7 @@ public class VerifyEmailFragment extends OtpFragment {
 
     @Override protected void onVerify() {
         final String code = enteredCode();
-        if (code.length() < 6) { Store.say("Nhập đủ 6 số"); return; }
+        if (code.length() < 6) { Store.say(I18n.t("Nhập đủ 6 số")); return; }
         if (busy) return;
         busy = true;
         final String email = Session.pendingEmail;
@@ -36,15 +36,15 @@ public class VerifyEmailFragment extends OtpFragment {
                 if (!isAdded()) return;
                 if (r.isSuccessful() && r.body() != null && r.body().token != null) {
                     Session.save(r.body(), email, true);
-                    Store.say("Đã xác minh email");
+                    Store.say(I18n.t("Đã xác minh email"));
                     nav().replace("env");
                 } else {
-                    Store.say(AuthModels.errText(r, "Xác minh thất bại"));
+                    Store.say(AuthModels.errText(r, I18n.t("Xác minh thất bại")));
                 }
             }
             @Override public void onFailure(Call<AuthModels.Tokens> call, Throwable t) {
                 busy = false;
-                if (isAdded()) Store.say("Không kết nối được máy chủ");
+                if (isAdded()) Store.say(I18n.t("Không kết nối được máy chủ"));
             }
         });
     }
@@ -53,11 +53,11 @@ public class VerifyEmailFragment extends OtpFragment {
         ApiClient.plain().resendCode(new AuthModels.EmailRequest(Session.pendingEmail)).enqueue(new Callback<AuthModels.Msg>() {
             @Override public void onResponse(Call<AuthModels.Msg> call, Response<AuthModels.Msg> r) {
                 if (!isAdded()) return;
-                if (r.isSuccessful()) { restartTimer(); Store.say("Đã gửi lại mã"); }
-                else Store.say(AuthModels.errText(r, "Không gửi lại được"));
+                if (r.isSuccessful()) { restartTimer(); Store.say(I18n.t("Đã gửi lại mã")); }
+                else Store.say(AuthModels.errText(r, I18n.t("Không gửi lại được")));
             }
             @Override public void onFailure(Call<AuthModels.Msg> call, Throwable t) {
-                if (isAdded()) Store.say("Không kết nối được máy chủ");
+                if (isAdded()) Store.say(I18n.t("Không kết nối được máy chủ"));
             }
         });
     }

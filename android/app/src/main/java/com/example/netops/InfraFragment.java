@@ -57,14 +57,14 @@ public class InfraFragment extends BaseFragment {
     private void render() {
         list.removeAllViews();
         if (error != null && servers == null) { list.addView(note(error, C.RED)); return; }
-        if (servers == null) { list.addView(note("Đang tải…", C.MUTED)); return; }
+        if (servers == null) { list.addView(note(I18n.t("Đang tải…"), C.MUTED)); return; }
 
         // kết nối Azure
         if (status != null && status.azure != null) {
             Models.InfraAzure az = status.azure;
             list.addView(note(az.ready
                     ? "Đã kết nối Azure (" + ("ManagedIdentity".equals(az.auth) ? "Managed Identity" : "Service Principal") + ") · " + az.resourceGroup + " · " + az.location
-                    : "Chưa kết nối Azure: " + az.error, az.ready ? C.CYAN : C.AMBER));
+                    : I18n.t("Chưa kết nối Azure: ") + az.error, az.ready ? C.CYAN : C.AMBER));
         }
 
         // đề xuất chờ duyệt
@@ -72,15 +72,15 @@ public class InfraFragment extends BaseFragment {
         if (actions != null) for (Models.InfraAction a : actions) if (a.waiting()) waiting.add(a);
         if (!waiting.isEmpty()) {
             LinearLayout c = card(C.AMBER);
-            c.addView(text("Chờ duyệt (" + waiting.size() + ")", 16, C.TEXT, true));
+            c.addView(text(I18n.t("Chờ duyệt (") + waiting.size() + ")", 16, C.TEXT, true));
             for (Models.InfraAction a : waiting) {
                 c.addView(gap(10));
                 c.addView(text(a.title + " · " + a.serverName, 14, C.TEXT, true));
-                c.addView(text(a.reason + " · " + Fmt.ago(a.createdAt) + " trước", 12, C.MUTED, false));
+                c.addView(text(a.reason + " · " + Fmt.ago(a.createdAt) + I18n.t(" trước"), 12, C.MUTED, false));
                 if (Session.isAdmin()) {
                     ViewGroup row = buttons(c);
-                    row.addView(button("Từ chối", C.MUTED, () -> decide(a, false)));
-                    row.addView(button("Duyệt", C.CYAN, () -> decide(a, true)));
+                    row.addView(button(I18n.t("Từ chối"), C.MUTED, () -> decide(a, false)));
+                    row.addView(button(I18n.t("Duyệt"), C.CYAN, () -> decide(a, true)));
                 }
             }
             list.addView(c);
@@ -91,7 +91,7 @@ public class InfraFragment extends BaseFragment {
         // lịch sử thao tác gần đây
         if (actions != null && !actions.isEmpty()) {
             LinearLayout c = card(C.STROKE);
-            c.addView(text("Thao tác gần đây", 16, C.TEXT, true));
+            c.addView(text(I18n.t("Thao tác gần đây"), 16, C.TEXT, true));
             int n = 0;
             for (Models.InfraAction a : actions) {
                 if (a.waiting() || n++ >= 8) continue;
@@ -129,21 +129,21 @@ public class InfraFragment extends BaseFragment {
         if (s.vm != null) head.addView(pill(s.vm.size.replace("Standard_", ""), C.VIOLET));
         c.addView(head);
 
-        String power = s.vm == null ? (s.azureVm == null || s.azureVm.isEmpty() ? "chưa gắn máy ảo Azure" : "không đọc được máy ảo")
+        String power = s.vm == null ? (s.azureVm == null || s.azureVm.isEmpty() ? I18n.t("chưa gắn máy ảo Azure") : I18n.t("không đọc được máy ảo"))
                 : powerText(s.vm.power);
-        c.addView(text(roleText(s.role) + " · " + s.host + " · " + power + (s.self ? " · máy chạy API" : "") + (s.managed ? " · NetOps tạo" : ""), 12, C.MUTED, false));
+        c.addView(text(roleText(s.role) + " · " + s.host + " · " + power + (s.self ? I18n.t(" · máy chạy API") : "") + (s.managed ? I18n.t(" · NetOps tạo") : ""), 12, C.MUTED, false));
         c.addView(gap(8));
         c.addView(text(s.online
-                ? String.format(Locale.US, "CPU %.0f%%  ·  RAM %.0f%%  ·  Disk %.0f%%  ·  GPU: %s", s.cpu, s.ram, s.disk, s.gpu == null || s.gpu.isEmpty() ? "không có" : s.gpu)
-                : "Mất kết nối SSH", 13, s.online ? C.TEXT : C.RED, false));
-        c.addView(text(s.specs + " container được bảo vệ (tự cài lại nếu mất)", 12, C.MUTED, false));
+                ? String.format(Locale.US, "CPU %.0f%%  ·  RAM %.0f%%  ·  Disk %.0f%%  ·  GPU: %s", s.cpu, s.ram, s.disk, s.gpu == null || s.gpu.isEmpty() ? I18n.t("không có") : s.gpu)
+                : I18n.t("Mất kết nối SSH"), 13, s.online ? C.TEXT : C.RED, false));
+        c.addView(text(s.specs + I18n.t(" container được bảo vệ (tự cài lại nếu mất)"), 12, C.MUTED, false));
 
         if (s.vmError != null && s.azureVm != null && !s.azureVm.isEmpty()) { c.addView(gap(8)); c.addView(note(s.vmError, C.AMBER)); }
-        if (s.missing != null && !s.missing.isEmpty()) { c.addView(gap(8)); c.addView(note("Thiếu container: " + join(s.missing), C.AMBER)); }
-        if (s.needsGpu && (s.gpu == null || s.gpu.isEmpty())) { c.addView(gap(8)); c.addView(note("Có container cần GPU nhưng máy không có GPU.", C.AMBER)); }
+        if (s.missing != null && !s.missing.isEmpty()) { c.addView(gap(8)); c.addView(note(I18n.t("Thiếu container: ") + join(s.missing), C.AMBER)); }
+        if (s.needsGpu && (s.gpu == null || s.gpu.isEmpty())) { c.addView(gap(8)); c.addView(note(I18n.t("Có container cần GPU nhưng máy không có GPU."), C.AMBER)); }
         if (s.pending != null) {
             c.addView(gap(8));
-            c.addView(note((s.pending.waiting() ? "Chờ duyệt: " : "Đang chạy: ") + s.pending.title
+            c.addView(note((s.pending.waiting() ? I18n.t("Chờ duyệt: ") : I18n.t("Đang chạy: ")) + s.pending.title
                     + (s.pending.lastLog != null ? "\n" + s.pending.lastLog : ""), C.CYAN));
         }
 
@@ -151,9 +151,9 @@ public class InfraFragment extends BaseFragment {
         if (s.policy != null && s.azureVm != null && !s.azureVm.isEmpty()) {
             c.addView(gap(10));
             ViewGroup pol = buttons(c);
-            pol.addView(toggle("Tự bật lại", s.policy.autoRestart, s.self, () -> policy(s, "autoRestart", !s.policy.autoRestart)));
-            pol.addView(toggle("Tự dựng lại", s.policy.autoRebuild, s.self, () -> policy(s, "autoRebuild", !s.policy.autoRebuild)));
-            pol.addView(toggle("Tự cài lại container", s.policy.autoReinstall, false, () -> policy(s, "autoReinstall", !s.policy.autoReinstall)));
+            pol.addView(toggle(I18n.t("Tự bật lại"), s.policy.autoRestart, s.self, () -> policy(s, "autoRestart", !s.policy.autoRestart)));
+            pol.addView(toggle(I18n.t("Tự dựng lại"), s.policy.autoRebuild, s.self, () -> policy(s, "autoRebuild", !s.policy.autoRebuild)));
+            pol.addView(toggle(I18n.t("Tự cài lại container"), s.policy.autoReinstall, false, () -> policy(s, "autoReinstall", !s.policy.autoReinstall)));
             String mode = s.policy.scaleMode == null ? "Suggest" : s.policy.scaleMode;
             String next = "Off".equals(mode) ? "Suggest" : "Suggest".equals(mode) ? "Auto" : "Off";
             pol.addView(toggle("Nâng cấp: " + ("Off".equals(mode) ? "tắt" : "Auto".equals(mode) ? "tự động" : "đề xuất"),
@@ -167,15 +167,15 @@ public class InfraFragment extends BaseFragment {
         boolean busy = s.pending != null;
         if (hasVm && !busy) {
             if (!"running".equals(s.vm.power)) row.addView(button("Bật", C.GREEN, () -> act(s, "start", null)));
-            else row.addView(button("Khởi động lại", C.CYAN, () -> act(s, "restart", null)));
+            else row.addView(button(I18n.t("Khởi động lại"), C.CYAN, () -> act(s, "restart", null)));
             if (Session.isAdmin()) {
                 row.addView(button("Redeploy", C.CYAN, () -> act(s, "redeploy", null)));
-                row.addView(button("Đổi cỡ", C.VIOLET, () -> openResize(s)));
-                if (!s.self) row.addView(button("Dựng lại", C.RED, () -> act(s, "rebuild", null)));
+                row.addView(button(I18n.t("Đổi cỡ"), C.VIOLET, () -> openResize(s)));
+                if (!s.self) row.addView(button(I18n.t("Dựng lại"), C.RED, () -> act(s, "rebuild", null)));
             }
         }
-        if (!busy && s.missing != null && !s.missing.isEmpty()) row.addView(button("Cài lại " + s.missing.size() + " container", C.AMBER, () -> act(s, "reinstall", null)));
-        if (!busy && s.managed && Session.isAdmin()) row.addView(button("Xóa server", C.RED, () -> deleteServer(s)));
+        if (!busy && s.missing != null && !s.missing.isEmpty()) row.addView(button(I18n.t("Cài lại ") + s.missing.size() + " container", C.AMBER, () -> act(s, "reinstall", null)));
+        if (!busy && s.managed && Session.isAdmin()) row.addView(button(I18n.t("Xóa server"), C.RED, () -> deleteServer(s)));
         if (row.getChildCount() == 0) row.setVisibility(View.GONE);
         return c;
     }
@@ -185,7 +185,7 @@ public class InfraFragment extends BaseFragment {
         String[] t = confirmText(s, kind, size);
         ConfirmDialog.generic(act(), t[0], t[1], s.name + (s.vm != null ? " · " + s.vm.size : ""), "server", () ->
                 Net.call(this, ApiClient.get().infraAct(s.id, new Models.InfraActRequest(kind, size)), (AuthModels.Msg m) -> {
-                    Store.say(m != null && m.message != null ? m.message : "Đã gửi");
+                    Store.say(m != null && m.message != null ? m.message : I18n.t("Đã gửi"));
                     load();
                 }));
     }
@@ -203,34 +203,34 @@ public class InfraFragment extends BaseFragment {
     }
 
     private void decide(final Models.InfraAction a, final boolean ok) {
-        ConfirmDialog.generic(act(), (ok ? "Duyệt: " : "Từ chối: ") + a.title + "?", a.reason, a.serverName, ok ? "check" : "trash", () ->
+        ConfirmDialog.generic(act(), (ok ? I18n.t("Duyệt: ") : I18n.t("Từ chối: ")) + a.title + "?", a.reason, a.serverName, ok ? "check" : "trash", () ->
                 Net.call(this, ok ? ApiClient.get().infraApprove(a.id) : ApiClient.get().infraReject(a.id), (AuthModels.Msg m) -> {
-                    Store.say(m != null && m.message != null ? m.message : "Xong");
+                    Store.say(m != null && m.message != null ? m.message : I18n.t("Xong"));
                     load();
                 }));
     }
 
     private void policy(final Models.InfraServer s, String key, Object value) {
-        if (!Session.isAdmin()) { Store.say("Chỉ Admin đổi được chính sách"); return; }
+        if (!Session.isAdmin()) { Store.say(I18n.t("Chỉ Admin đổi được chính sách")); return; }
         Map<String, Object> body = new HashMap<>();
         body.put(key, value);
         Net.call(this, ApiClient.get().infraPolicy(s.id, body), (AuthModels.Msg m) -> load());
     }
 
     private void deleteServer(final Models.InfraServer s) {
-        ConfirmDialog.generic(act(), "Xóa server " + s.name + "?", "Xóa máy ảo, ổ đĩa và card mạng trên Azure. Không thể hoàn tác.", s.host, "trash", () ->
+        ConfirmDialog.generic(act(), I18n.t("Xóa server ") + s.name + "?", I18n.t("Xóa máy ảo, ổ đĩa và card mạng trên Azure. Không thể hoàn tác."), s.host, "trash", () ->
                 Net.call(this, ApiClient.get().infraDelete(s.id), (AuthModels.Msg m) -> {
-                    Store.say(m != null && m.message != null ? m.message : "Đang xóa");
+                    Store.say(m != null && m.message != null ? m.message : I18n.t("Đang xóa"));
                     load();
                 }));
     }
 
     // ---------------------------------------------------------------- đổi cỡ
     private void openResize(final Models.InfraServer s) {
-        if (status == null || status.sizeLadder == null) { Store.say("Chưa tải được danh sách cỡ máy"); return; }
+        if (status == null || status.sizeLadder == null) { Store.say(I18n.t("Chưa tải được danh sách cỡ máy")); return; }
         final List<String> sizes = new ArrayList<>(status.sizeLadder);
         final int[] sel = {Math.max(0, sizes.indexOf(s.vm.size))};
-        final LinearLayout box = sheet("Đổi cỡ " + s.name, "Cỡ hiện tại: " + s.vm.size);
+        final LinearLayout box = sheet(I18n.t("Đổi cỡ ") + s.name, I18n.t("Cỡ hiện tại: ") + s.vm.size);
         final LinearLayout chips = new LinearLayout(act());
         chips.setOrientation(LinearLayout.VERTICAL);
         final Runnable[] draw = new Runnable[1];
@@ -250,7 +250,7 @@ public class InfraFragment extends BaseFragment {
         };
         draw[0].run();
         box.addView(chips);
-        box.addView(button("Đổi cỡ", C.CYAN, () -> {
+        box.addView(button(I18n.t("Đổi cỡ"), C.CYAN, () -> {
             String size = sizes.get(sel[0]);
             if (size.equalsIgnoreCase(s.vm.size)) { Store.say("Chọn cỡ khác cỡ hiện tại"); return; }
             closeSheet();
@@ -260,10 +260,10 @@ public class InfraFragment extends BaseFragment {
 
     // ---------------------------------------------------------------- tạo server
     private void openCreate() {
-        if (status == null || status.azure == null || !status.azure.ready) { Store.say("Chưa kết nối Azure"); return; }
-        final LinearLayout box = sheet("Tạo server mới", "Ubuntu + Docker, cùng VNet với Server 1, tự đưa vào giám sát (3–8 phút, có tính phí Azure).");
+        if (status == null || status.azure == null || !status.azure.ready) { Store.say(I18n.t("Chưa kết nối Azure")); return; }
+        final LinearLayout box = sheet(I18n.t("Tạo server mới"), I18n.t("Ubuntu + Docker, cùng VNet với Server 1, tự đưa vào giám sát (3–8 phút, có tính phí Azure)."));
         final EditText name = new EditText(act());
-        name.setHint("tên máy ảo, vd netops-worker1");
+        name.setHint(I18n.t("tên máy ảo, vd netops-worker1"));
         name.setHintTextColor(C.DIM);
         name.setTextColor(C.TEXT);
         name.setTextSize(15);
@@ -275,15 +275,15 @@ public class InfraFragment extends BaseFragment {
         box.addView(gap(12));
 
         final String[] roles = {"Docker", "Web", "Database"};
-        final String[] roleNames = {"Docker trống", "Web (Nginx)", "Database (PostgreSQL)"};
+        final String[] roleNames = {I18n.t("Docker trống"), "Web (Nginx)", "Database (PostgreSQL)"};
         final int[] role = {0}, size = {0};
         final List<String> sizes = new ArrayList<>(status.sizeLadder);
-        box.addView(text("Vai trò", 12, C.MUTED, false));
+        box.addView(text(I18n.t("Vai trò"), 12, C.MUTED, false));
         final LinearLayout roleRow = new LinearLayout(act());
         box.addView(roleRow);
         redrawChips(roleRow, roleNames, role);
         box.addView(gap(12));
-        box.addView(text("Cỡ máy", 12, C.MUTED, false));
+        box.addView(text(I18n.t("Cỡ máy"), 12, C.MUTED, false));
         final String[] sizeNames = new String[sizes.size()];
         for (int i = 0; i < sizes.size(); i++) sizeNames[i] = sizes.get(i).replace("Standard_", "");
         HorizontalScrollView hs = new HorizontalScrollView(act());
@@ -293,12 +293,12 @@ public class InfraFragment extends BaseFragment {
         box.addView(hs);
         redrawChips(sizeRow, sizeNames, size);
         box.addView(gap(14));
-        box.addView(button("Tạo server", C.CYAN, () -> {
+        box.addView(button(I18n.t("Tạo server"), C.CYAN, () -> {
             String n = name.getText().toString().trim().toLowerCase(Locale.US);
             if (!n.matches("^[a-z][a-z0-9-]{2,40}$")) { Store.say("Tên 3–41 ký tự: chữ thường, số, dấu gạch ngang"); return; }
             closeSheet();
             Net.call(this, ApiClient.get().infraCreate(new Models.InfraCreateRequest(n, roles[role[0]], sizes.get(size[0]))), (AuthModels.Msg m) -> {
-                Store.say(m != null && m.message != null ? m.message : "Đang tạo server");
+                Store.say(m != null && m.message != null ? m.message : I18n.t("Đang tạo server"));
                 load();
             });
         }));
@@ -401,7 +401,7 @@ public class InfraFragment extends BaseFragment {
 
     private TextView toggle(String label, boolean on, boolean disabled, Runnable onTap) {
         TextView b = button((on ? "● " : "○ ") + label, disabled ? C.DIM : on ? C.GREEN : C.MUTED, onTap);
-        if (disabled) b.setOnClickListener(x -> Store.say("Máy chạy API do watchdog trên Server 3 tự sửa"));
+        if (disabled) b.setOnClickListener(x -> Store.say(I18n.t("Máy chạy API do watchdog trên Server 3 tự sửa")));
         return b;
     }
 
@@ -419,7 +419,7 @@ public class InfraFragment extends BaseFragment {
     }
 
     private static String powerText(String p) {
-        if (p == null) return "không rõ";
+        if (p == null) return I18n.t("không rõ");
         switch (p) {
             case "running": return "đang chạy";
             case "deallocated": return "đã tắt hẳn";
@@ -434,7 +434,7 @@ public class InfraFragment extends BaseFragment {
         if ("Database".equals(r)) return "Cơ sở dữ liệu";
         if ("Web".equals(r)) return "Web server";
         if ("Docker".equals(r)) return "Docker";
-        return "Ứng dụng";
+        return I18n.t("Ứng dụng");
     }
 
     private static String statusText(String s) {
@@ -442,7 +442,7 @@ public class InfraFragment extends BaseFragment {
         if ("Failed".equals(s)) return "Lỗi";
         if ("Running".equals(s)) return "Đang chạy";
         if ("Rejected".equals(s)) return "Từ chối";
-        return "Chờ duyệt";
+        return I18n.t("Chờ duyệt");
     }
 
     private static int statusColor(String s) {

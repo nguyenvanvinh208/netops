@@ -33,7 +33,7 @@ public class ContainerDetailFragment extends BaseFragment {
         Models.ContainerItem cached = Store.findContainer(serverId, name);
         ((TextView) v(R.id.hdr_title)).setText(Data.prettyName(name, cached != null ? cached.image : null));
         ((TextView) v(R.id.hdr_sub)).setText(name + " · " + (cached != null ? cached.serverName : "Server " + serverId));
-        tap(R.id.cd_copy, () -> { if (d != null && d.imageId != null) { UI.copy(requireContext(), d.imageId); Store.say("Digest copied"); } });
+        tap(R.id.cd_copy, () -> { if (d != null && d.imageId != null) { UI.copy(requireContext(), d.imageId); Store.say(I18n.t("Digest copied")); } });
         tap(R.id.cd_ssh, () -> nav().go("terminal", serverId + "/" + name));
         tap(R.id.cd_policy, this::toggleHeal);
         load();
@@ -48,7 +48,7 @@ public class ContainerDetailFragment extends BaseFragment {
             d = r;
             render();
         }, (code, msg) -> {
-            Store.say(code == 404 ? "Container không còn tồn tại" : msg);
+            Store.say(code == 404 ? I18n.t("Container không còn tồn tại") : msg);
             if (code == 404) nav().back();
         });
     }
@@ -69,7 +69,7 @@ public class ContainerDetailFragment extends BaseFragment {
         ((RingView) v(R.id.cd_ram_ring)).setProgress(Math.min(1f, ram / 100f));
         ((TextView) v(R.id.cd_cpu_pct)).setText(cpu + "%");
         ((TextView) v(R.id.cd_ram_pct)).setText(ram + "%");
-        ((TextView) v(R.id.cd_cpu_sub)).setText(up ? "of 1 vCPU core" : "—");
+        ((TextView) v(R.id.cd_cpu_sub)).setText(up ? I18n.t("of 1 vCPU core") : "—");
         ((TextView) v(R.id.cd_ram_sub)).setText(up && d.memUsage != null && !d.memUsage.isEmpty() ? d.memUsage.replace(" / ", " / ") : "—");
 
         ((TextView) v(R.id.cd_up)).setText(up ? Fmt.uptime(d.startedAt)
@@ -110,7 +110,7 @@ public class ContainerDetailFragment extends BaseFragment {
     /** Bam vao dong "Restart policy" de bat/tat auto-healing cho container nay. */
     private void toggleHeal() {
         if (d == null) return;
-        if (!Session.canOperate()) { Store.say("Vai trò Viewer chỉ được xem"); return; }
+        if (!Session.canOperate()) { Store.say(I18n.t("Vai trò Viewer chỉ được xem")); return; }
         final boolean next = !d.autoHeal;
         Net.call(this, ApiClient.get().setPolicy(serverId, name, new Models.PolicyRequest(next)), (AuthModels.Msg m) -> {
             Store.say(m != null && m.message != null ? m.message : (next ? "Auto-heal ON" : "Auto-heal OFF"));

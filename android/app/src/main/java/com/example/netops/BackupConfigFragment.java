@@ -18,9 +18,9 @@ public class BackupConfigFragment extends DbBaseFragment {
     private static final String[] STORAGE = {"Local", "AzureBlob", "AzureCool"};
     private static final String[] FREQ = {"Daily", "Weekly", "Monthly"};
     private static final String[][] OPTS = {
-            {"Local disk", "~/netops-backups on DB server · fastest restore", "hdd"},
-            {"Azure Blob", "Hot tier · geo-redundant", "cloud"},
-            {"Azure Cool tier", "Cheaper storage · long retention", "snow"}};
+            {I18n.t("Local disk"), I18n.t("~/netops-backups on DB server · fastest restore"), "hdd"},
+            {"Azure Blob", I18n.t("Hot tier · geo-redundant"), "cloud"},
+            {"Azure Cool tier", I18n.t("Cheaper storage · long retention"), "snow"}};
     private final int[] OPT_COL = {C.CYAN, C.BLUE, C.VIOLET};   // không static: đọc màu theo chế độ sáng/tối hiện tại
 
     private Models.Schedule sched;          // bản đang sửa (copy từ server)
@@ -54,7 +54,7 @@ public class BackupConfigFragment extends DbBaseFragment {
         ((NetToggle) v(R.id.bc_toggle)).setChecked(sched.compress);
         ((TextView) v(R.id.bc_sub)).setText(sched.compress
                 ? ("sqlserver".equals(db.engine) ? "BACKUP ... WITH COMPRESSION" : "pg_dump -Fc -Z6 (built-in compression)")
-                : "No compression");
+                : I18n.t("No compression"));
 
         int sel = indexOf(STORAGE, sched.storage, 1);
         int[] rows = {R.id.bc_o0, R.id.bc_o1, R.id.bc_o2}, tiles = {R.id.bc_o0_tile, R.id.bc_o1_tile, R.id.bc_o2_tile};
@@ -70,7 +70,7 @@ public class BackupConfigFragment extends DbBaseFragment {
             UI.icon((ImageView) v(icons[i]), OPTS[i][2], OPT_COL[i]);
             ((TextView) v(ts[i])).setText(OPTS[i][0]);
             String sub = OPTS[i][1];
-            if (i > 0 && !db.blobConfigured) sub = "Not configured on server (Backup__BlobSasUrl)";
+            if (i > 0 && !db.blobConfigured) sub = I18n.t("Not configured on server (Backup__BlobSasUrl)");
             ((TextView) v(ss[i])).setText(sub);
             v(chk[i]).setBackground(on ? UI.grad(0, true, true) : UI.oval(0, C.STROKE, 2));
             v(chkIcon[i]).setVisibility(on ? View.VISIBLE : View.GONE);
@@ -79,11 +79,11 @@ public class BackupConfigFragment extends DbBaseFragment {
         UI.chips((LinearLayout) v(R.id.bc_chips), new String[]{"Daily", "Weekly", "Monthly"}, indexOf(FREQ, sched.frequency, 0), false,
                 i -> { sched.frequency = FREQ[i]; save(); });
         String f = sched.frequency;
-        ((TextView) v(R.id.bc_runs)).setText(!sched.enabled ? "Schedule disabled" :
+        ((TextView) v(R.id.bc_runs)).setText(!sched.enabled ? I18n.t("Schedule disabled") :
                 "Weekly".equals(f) ? "Runs every Sunday at" : "Monthly".equals(f) ? "Runs on the 1st at" : "Runs every day at");
         ((TextView) v(R.id.bc_time)).setText(String.format(java.util.Locale.US, "%02d:%02d UTC", sched.hour, sched.minute));
 
-        styleBtn(v(R.id.bc_btn), "database", C.CYAN, db.backupRunning ? "Backup running…" : "Trigger Instant DB Backup", !db.backupRunning, 16);
+        styleBtn(v(R.id.bc_btn), "database", C.CYAN, db.backupRunning ? I18n.t("Backup running…") : I18n.t("Trigger Instant DB Backup"), !db.backupRunning, 16);
     }
 
     private static Models.Schedule copy(Models.Schedule s, String key) {
@@ -115,26 +115,26 @@ public class BackupConfigFragment extends DbBaseFragment {
         final Models.DbInfo db = db();
         if (db == null || sched == null) return;
         if (!Session.isAdmin()) {
-            Store.say("Chỉ Admin được đổi cấu hình backup");
+            Store.say(I18n.t("Chỉ Admin được đổi cấu hình backup"));
             sched = null;
             refresh();
             return;
         }
         refresh();
         Net.call(this, ApiClient.get().saveSchedule(db.key, sched), (Models.Schedule s) -> {
-            if (s != null) { db.schedule = s; Store.say("Saved · next run " + Fmt.day(s.nextRunAt)); }
+            if (s != null) { db.schedule = s; Store.say(I18n.t("Saved · next run ") + Fmt.day(s.nextRunAt)); }
         }, (code, msg) -> { Store.say(msg); sched = null; reloadDbs(); });
     }
 
     private void instant() {
         final Models.DbInfo db = db();
         if (db == null || busy || db.backupRunning || sched == null) return;
-        if (!Session.canOperate()) { Store.say("Vai trò Viewer không được backup"); return; }
+        if (!Session.canOperate()) { Store.say(I18n.t("Vai trò Viewer không được backup")); return; }
         busy = true;
-        styleBtn(v(R.id.bc_btn), "check", C.GREEN, "Backup started…", false, 16);
+        styleBtn(v(R.id.bc_btn), "check", C.GREEN, I18n.t("Backup started…"), false, 16);
         Net.call(this, ApiClient.get().triggerBackup(db.key, new Models.TriggerRequest(sched.compress, sched.storage)), (Models.TriggerResp r) -> {
             busy = false;
-            Store.say(r != null && r.message != null ? r.message : "Backup started");
+            Store.say(r != null && r.message != null ? r.message : I18n.t("Backup started"));
             reloadDbs();
         }, (code, msg) -> { busy = false; Store.say(msg); reloadDbs(); });
     }

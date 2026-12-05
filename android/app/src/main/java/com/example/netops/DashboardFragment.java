@@ -28,7 +28,7 @@ public class DashboardFragment extends BaseFragment {
 
     @Override protected void init() {
         Data.Env e = Data.ENVS[Store.env];
-        ((TextView) v(R.id.hdr_sub)).setText(Store.ENV_NAMES[Store.env] + " · loading…");
+        ((TextView) v(R.id.hdr_sub)).setText(Store.ENV_NAMES[Store.env] + I18n.t(" · loading…"));
         ((TextView) v(R.id.env_pill_t)).setText(e.tag);
         ((TextView) v(R.id.env_pill_t)).setTextColor(e.tagColor);
         UI.iconTint((ImageView) v(R.id.env_pill_i), e.tagColor);
@@ -70,17 +70,17 @@ public class DashboardFragment extends BaseFragment {
                     Session.overview = r.body();
                     applyOverview(r.body());
                 } else if (r.code() == 401) {
-                    Store.say("Phiên đăng nhập hết hạn");
+                    Store.say(I18n.t("Phiên đăng nhập hết hạn"));
                     nav().replace("login");
                     return;
                 } else {
-                    Store.say("Không tải được Overview (" + r.code() + ")");
+                    Store.say(I18n.t("Không tải được Overview (") + r.code() + ")");
                 }
                 scheduleNext();
             }
             @Override public void onFailure(Call<Models.Overview> call, Throwable t) {
                 if (!isAdded()) return;
-                Store.say("Không kết nối được máy chủ");
+                Store.say(I18n.t("Không kết nối được máy chủ"));
                 scheduleNext();
             }
         });
@@ -95,23 +95,23 @@ public class DashboardFragment extends BaseFragment {
         for (Models.ServerDto s : servers) if (isUp(s)) online++;
         boolean allUp = online == api.totalServers;
         kpi(R.id.kpi_srv_v, R.id.kpi_srv_dot, R.id.kpi_srv_s, online + "/" + api.totalServers,
-                allUp ? C.GREEN : C.AMBER, allUp ? "all online" : (api.totalServers - online) + " offline", allUp ? C.GREEN : C.AMBER);
+                allUp ? C.GREEN : C.AMBER, allUp ? I18n.t("all online") : (api.totalServers - online) + " offline", allUp ? C.GREEN : C.AMBER);
         ((TextView) v(R.id.kpi_srv_v)).setTextColor(allUp ? C.GREEN : C.AMBER);
 
         int stopped = 0;
         for (Models.ContainerDto c : containers) if (!"Running".equalsIgnoreCase(c.status)) stopped++;
         kpi(R.id.kpi_cont_v, R.id.kpi_cont_dot, R.id.kpi_cont_s, String.valueOf(api.totalContainers),
-                stopped > 0 ? C.AMBER : C.GREEN, stopped > 0 ? stopped + " stopped" : "all running", stopped > 0 ? C.AMBER : C.GREEN);
+                stopped > 0 ? C.AMBER : C.GREEN, stopped > 0 ? stopped + " stopped" : I18n.t("all running"), stopped > 0 ? C.AMBER : C.GREEN);
         ((TextView) v(R.id.kpi_cont_v)).setTextColor(C.TEXT);
 
         int critical = 0;
         for (Models.AttentionDto a : attn) if ("critical".equalsIgnoreCase(a.severity)) critical++;
         int col = api.alerts == 0 ? C.GREEN : critical > 0 ? C.RED : C.AMBER;
         kpi(R.id.kpi_al_v, R.id.kpi_al_dot, R.id.kpi_al_s, String.valueOf(api.alerts), col,
-                api.alerts == 0 ? "none" : critical > 0 ? "critical" : "warning", col);
+                api.alerts == 0 ? I18n.t("none") : critical > 0 ? "critical" : "warning", col);
         ((TextView) v(R.id.kpi_al_v)).setTextColor(col);
 
-        ((TextView) v(R.id.hdr_sub)).setText(Store.ENV_NAMES[Store.env] + " · " + online + " servers online");
+        ((TextView) v(R.id.hdr_sub)).setText(Store.ENV_NAMES[Store.env] + " · " + online + I18n.t(" servers online"));
         ((TextView) v(R.id.srv_online)).setText(online + " online");
         ((TextView) v(R.id.srv_online)).setTextColor(allUp ? C.GREEN : C.AMBER);
 
@@ -140,8 +140,8 @@ public class DashboardFragment extends BaseFragment {
             it.setBackground(UI.rect(C.CARD, UI.alpha(C.GREEN, 0.4f), 1, 16));
             UI.tint(it.findViewById(R.id.attn_tile), C.GREEN, 10);
             UI.icon((ImageView) it.findViewById(R.id.attn_icon), "check", C.GREEN);
-            ((TextView) it.findViewById(R.id.attn_t)).setText("All systems normal");
-            ((TextView) it.findViewById(R.id.attn_s)).setText("No issues detected on any server");
+            ((TextView) it.findViewById(R.id.attn_t)).setText(I18n.t("All systems normal"));
+            ((TextView) it.findViewById(R.id.attn_s)).setText(I18n.t("No issues detected on any server"));
             it.findViewById(R.id.attn_root).setClickable(false);
             list.addView(it);
             return;

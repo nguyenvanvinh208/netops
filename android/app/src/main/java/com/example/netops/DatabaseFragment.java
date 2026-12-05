@@ -35,9 +35,9 @@ public class DatabaseFragment extends DbBaseFragment {
         int storage = (int) Math.round(db.diskPct);
         int conn = db.maxConnections > 0 ? (int) Math.round(100.0 * db.connections / db.maxConnections) : 0;
         int hit = (int) Math.round(db.cacheHit);
-        ring(R.id.rc0_ring, R.id.rc0_pct, R.id.rc0_lbl, R.id.rc0_sub, "Storage", storage,
+        ring(R.id.rc0_ring, R.id.rc0_pct, R.id.rc0_lbl, R.id.rc0_sub, I18n.t("Storage"), storage,
                 "DB " + db.size + " · " + Math.round(db.diskUsedGb) + "/" + Math.round(db.diskTotalGb) + " GB", C.CYAN);
-        ring(R.id.rc1_ring, R.id.rc1_pct, R.id.rc1_lbl, R.id.rc1_sub, "Connections", Math.max(conn, db.connections > 0 ? 1 : 0),
+        ring(R.id.rc1_ring, R.id.rc1_pct, R.id.rc1_lbl, R.id.rc1_sub, I18n.t("Connections"), Math.max(conn, db.connections > 0 ? 1 : 0),
                 db.connections + " / " + db.maxConnections, C.VIOLET);
         ring(R.id.rc2_ring, R.id.rc2_pct, R.id.rc2_lbl, R.id.rc2_sub, "Cache hit", hit,
                 db.latencyMs + " ms · " + db.transactions + " tx", C.GREEN);
@@ -45,22 +45,22 @@ public class DatabaseFragment extends DbBaseFragment {
         ((TextView) v(R.id.dbt_engine)).setText(db.version == null || db.version.isEmpty() ? db.engine : db.version);
         ((TextView) v(R.id.dbt_last)).setText(db.backupRunning ? "running…"
                 : db.lastBackup == null ? "never" : Fmt.day(db.lastBackup.startedAt) + " · " + db.lastBackup.size);
-        ((TextView) v(R.id.dbt_rep_lbl)).setText("Next backup");
-        ((TextView) v(R.id.dbt_rep)).setText(db.schedule == null || !db.schedule.enabled ? "schedule off"
+        ((TextView) v(R.id.dbt_rep_lbl)).setText(I18n.t("Next backup"));
+        ((TextView) v(R.id.dbt_rep)).setText(db.schedule == null || !db.schedule.enabled ? I18n.t("schedule off")
                 : Fmt.day(db.schedule.nextRunAt) + " · " + storageName(db.schedule.storage));
 
-        styleBtn(v(R.id.dbt_btn), "database", C.CYAN, db.backupRunning ? "Backup running…" : "Trigger Backup", !db.backupRunning, 16);
+        styleBtn(v(R.id.dbt_btn), "database", C.CYAN, db.backupRunning ? I18n.t("Backup running…") : I18n.t("Trigger Backup"), !db.backupRunning, 16);
     }
 
     private void trigger() {
         final Models.DbInfo db = db();
         if (db == null || busy || db.backupRunning) return;
-        if (!Session.canOperate()) { Store.say("Vai trò Viewer không được backup"); return; }
+        if (!Session.canOperate()) { Store.say(I18n.t("Vai trò Viewer không được backup")); return; }
         busy = true;
-        styleBtn(v(R.id.dbt_btn), "check", C.GREEN, "Backup queued…", false, 16);
+        styleBtn(v(R.id.dbt_btn), "check", C.GREEN, I18n.t("Backup queued…"), false, 16);
         Net.call(this, ApiClient.get().triggerBackup(db.key, new Models.TriggerRequest(null, null)), (Models.TriggerResp r) -> {
             busy = false;
-            Store.say(r != null && r.message != null ? r.message : "Backup started");
+            Store.say(r != null && r.message != null ? r.message : I18n.t("Backup started"));
             reloadDbs();
         }, (code, msg) -> { busy = false; Store.say(msg); reloadDbs(); });
     }

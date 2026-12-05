@@ -43,7 +43,7 @@ public class SplashFragment extends BaseFragment {
             }
             @Override public void onFailure(Call<AuthModels.Tokens> call, Throwable t) {
                 if (!isAdded()) return;
-                Store.say("Không kết nối được máy chủ");
+                Store.say(I18n.t("Không kết nối được máy chủ"));
                 nav().replace("login");
             }
         });

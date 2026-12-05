@@ -42,7 +42,7 @@ public class NewPasswordFragment extends BaseFragment {
         String a = p1.getText().toString(), b = p2.getText().toString();
         boolean digit = false, letter = false;
         for (char c : a.toCharArray()) { if (Character.isDigit(c)) digit = true; if (Character.isLetter(c)) letter = true; }
-        if (a.length() < 8 || !digit || !letter) { Store.say("Mật khẩu tối thiểu 8 ký tự, gồm chữ và số"); return; }
+        if (a.length() < 8 || !digit || !letter) { Store.say(I18n.t("Mật khẩu tối thiểu 8 ký tự, gồm chữ và số")); return; }
         if (!a.equals(b)) { Store.say("Mật khẩu nhập lại không khớp"); return; }
         busy = true;
         ApiClient.plain().resetPassword(new AuthModels.ResetRequest(Session.pendingEmail, Session.resetToken, a)).enqueue(new Callback<AuthModels.Msg>() {
@@ -53,12 +53,12 @@ public class NewPasswordFragment extends BaseFragment {
                     Session.resetToken = null;
                     nav().go("passdone");
                 } else {
-                    Store.say(AuthModels.errText(r, "Không đổi được mật khẩu"));
+                    Store.say(AuthModels.errText(r, I18n.t("Không đổi được mật khẩu")));
                 }
             }
             @Override public void onFailure(Call<AuthModels.Msg> call, Throwable t) {
                 busy = false;
-                if (isAdded()) Store.say("Không kết nối được máy chủ");
+                if (isAdded()) Store.say(I18n.t("Không kết nối được máy chủ"));
             }
         });
     }
@@ -72,7 +72,7 @@ public class NewPasswordFragment extends BaseFragment {
             if (Character.isUpperCase(ch)) upper = true;
         }
         int score = (okLen ? 1 : 0) + (okNum ? 1 : 0) + (okSym ? 1 : 0) + (upper ? 1 : 0);
-        String label = score <= 1 ? "Weak" : score == 2 ? "Fair" : score == 3 ? "Good" : "Strong";
+        String label = score <= 1 ? I18n.t("Weak") : score == 2 ? I18n.t("Fair") : score == 3 ? I18n.t("Good") : I18n.t("Strong");
         int col = score <= 1 ? C.RED : score == 2 ? C.AMBER : C.GREEN;
         int[] bars = {R.id.np_b0, R.id.np_b1, R.id.np_b2, R.id.np_b3};
         for (int i = 0; i < 4; i++) v(bars[i]).setBackground(UI.rect(i < score ? col : C.STROKE, 0, 0, 2));

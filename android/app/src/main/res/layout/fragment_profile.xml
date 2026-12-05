@@ -316,6 +316,45 @@
                     android:layout_height="1dp"
                     android:background="@color/stroke" />
                 <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="6dp"
+                    android:gravity="center_vertical"
+                    android:divider="@drawable/gap_12"
+                    android:showDividers="middle"
+                    android:orientation="horizontal">
+                    <FrameLayout android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_f_violeta14_r14">
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_grid"
+                            android:tint="@color/violet" />
+                    </FrameLayout>
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        style="@style/T.Semi"
+                        android:textSize="14sp"
+                        android:textColor="@color/text"
+                        android:text="Ngôn ngữ" />
+                    <LinearLayout
+                        android:id="@+id/pf_lang_chips"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:divider="@drawable/gap_6"
+                        android:showDividers="middle"
+                        android:orientation="horizontal" />
+                </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/stroke" />
+                <LinearLayout
                     android:id="@+id/pf_link_set"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

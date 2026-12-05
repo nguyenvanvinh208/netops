@@ -30,6 +30,7 @@ public class ProfileFragment extends BaseFragment {
         v(R.id.pf_link_infra).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
         v(R.id.pf_link_infra_div).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
         themeRow();
+        langRow();
         tap(R.id.pf_logout, () -> { Session.logout(); nav().replace("login"); });
         if (Session.profile != null) bind(Session.profile);
         Net.call(this, ApiClient.get().me(), (Models.Profile p) -> { if (p != null) { Session.profile = p; bind(p); } });
@@ -40,13 +41,24 @@ public class ProfileFragment extends BaseFragment {
     private void themeRow() {
         NetToggle t = v(R.id.pf_dark);
         t.setChecked(Store.darkMode);
-        ((TextView) v(R.id.pf_theme_sub)).setText(Store.darkMode ? "Đang dùng giao diện tối" : "Đang dùng giao diện sáng");
+        ((TextView) v(R.id.pf_theme_sub)).setText(Store.darkMode ? I18n.t("Đang dùng giao diện tối") : I18n.t("Đang dùng giao diện sáng"));
         t.setOnChange(dark -> {
             Store.darkMode = dark;
             SettingsFragment.saveToServer(this);                  // ghi kèm cài đặt tài khoản (không bắt buộc)
             t.postDelayed(() -> Theme.set(requireContext().getApplicationContext(), dark), 180);   // đợi nút trượt xong
         });
         tap(R.id.pf_theme, () -> t.performClick());
+    }
+
+    /** Ngôn ngữ: Tiếng Việt (mặc định) / English. Đổi xong dựng lại màn hình, vẫn ở trang Hồ sơ. */
+    private void langRow() {
+        final LinearLayout row = v(R.id.pf_lang_chips);
+        UI.chips(row, new String[]{"Tiếng Việt", "English"}, I18n.isEn() ? 1 : 0, false, i -> {
+            String want = i == 1 ? I18n.EN : I18n.VI;
+            if (want.equals(I18n.lang())) return;
+            I18n.set(requireContext().getApplicationContext(), want);
+            act().recreate();
+        });
     }
 
     private void bind(Models.Profile p) {
@@ -76,7 +88,7 @@ public class ProfileFragment extends BaseFragment {
         if (me == null && !list.isEmpty()) me = list.get(0);
         if (me != null) {
             ((TextView) v(R.id.pf_dev0_name)).setText(me.deviceName);
-            ((TextView) v(R.id.pf_dev0_sub)).setText("This device · signed in " + Fmt.date(me.createdAt));
+            ((TextView) v(R.id.pf_dev0_sub)).setText(I18n.t("This device · signed in ") + Fmt.date(me.createdAt));
         }
         Models.Device other = null;
         int others = 0;
@@ -86,12 +98,12 @@ public class ProfileFragment extends BaseFragment {
         v(R.id.pf_dev1).setVisibility(show ? View.VISIBLE : View.GONE);
         if (show) {
             ((TextView) v(R.id.pf_dev1_name)).setText(other.deviceName + (others > 1 ? "  +" + (others - 1) + " more" : ""));
-            ((TextView) v(R.id.pf_dev1_sub)).setText("Last seen " + Fmt.ago(other.lastUsedAt) + " ago · tap to sign out");
+            ((TextView) v(R.id.pf_dev1_sub)).setText(I18n.t("Last seen ") + Fmt.ago(other.lastUsedAt) + I18n.t(" ago · tap to sign out"));
             final Models.Device target = other;
-            v(R.id.pf_dev1).setOnClickListener(x -> ConfirmDialog.generic(act(), "Sign out " + target.deviceName + "?",
-                    "That device will need to log in again.", "Last seen " + Fmt.ago(target.lastUsedAt) + " ago", "logout",
+            v(R.id.pf_dev1).setOnClickListener(x -> ConfirmDialog.generic(act(), I18n.t("Sign out ") + target.deviceName + "?",
+                    I18n.t("That device will need to log in again."), I18n.t("Last seen ") + Fmt.ago(target.lastUsedAt) + I18n.t(" ago"), "logout",
                     () -> Net.call(this, ApiClient.get().revokeDevice(target.id), (com.example.netops.net.AuthModels.Msg m) -> {
-                        Store.say(m != null && m.message != null ? m.message : "Signed out");
+                        Store.say(m != null && m.message != null ? m.message : I18n.t("Signed out"));
                         Net.call(this, ApiClient.get().devices(), (List<Models.Device> l) -> devices(l));
                     })));
         }
@@ -113,7 +125,7 @@ public class ProfileFragment extends BaseFragment {
 
     private void saveAvatar() {
         Net.call(this, ApiClient.get().updateProfile(new Models.ProfileUpdate(null, Store.avatar)), (Models.ProfileResp r) -> {
-            if (r != null && r.profile != null) { Session.profile = r.profile; Store.say("Avatar saved"); }
+            if (r != null && r.profile != null) { Session.profile = r.profile; Store.say(I18n.t("Avatar saved")); }
         });
     }
 

@@ -40,7 +40,7 @@ public class ContainersFragment extends BaseFragment {
 
     static String[] serverChips() {
         List<String> names = new ArrayList<>();
-        names.add("All servers");
+        names.add(I18n.t("All servers"));
         if (Session.overview != null && Session.overview.servers != null && !Session.overview.servers.isEmpty())
             for (Models.ServerDto sd : Session.overview.servers) names.add(sd.name);
         else { names.add("Server 1"); names.add("Server 2"); }

@@ -65,8 +65,8 @@ public class NewDeploymentFragment extends BaseFragment {
 
     private void deploy() {
         if (busy) return;
-        if (!Session.canOperate()) { Store.say("Vai trò Viewer không được deploy"); return; }
-        if (imgs.isEmpty()) { Store.say("Chưa có image nào"); return; }
+        if (!Session.canOperate()) { Store.say(I18n.t("Vai trò Viewer không được deploy")); return; }
+        if (imgs.isEmpty()) { Store.say(I18n.t("Chưa có image nào")); return; }
         String name = ((EditText) v(R.id.nd_name)).getText().toString().trim();
         String ports = ((EditText) v(R.id.nd_ports)).getText().toString().trim();
         if (!name.matches("[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}")) { Store.say("Tên container: chữ, số, - _ . (không dấu cách)"); return; }
@@ -81,14 +81,14 @@ public class NewDeploymentFragment extends BaseFragment {
 
         busy = true;
         ((TextView) ((LinearLayout) v(R.id.nd_deploy)).getChildAt(1)).setText("Deploying…");
-        Store.say("Pulling " + req.image + " on Server " + req.serverId + "…");
+        Store.say("Pulling " + req.image + I18n.t(" on Server ") + req.serverId + "…");
         Net.call(this, ApiClient.get().deploy(req), (AuthModels.Msg m) -> {
             busy = false;
             Store.say(m != null && m.message != null ? m.message : "Deployed");
             nav().replace("containers");
         }, (code, msg) -> {
             busy = false;
-            ((TextView) ((LinearLayout) v(R.id.nd_deploy)).getChildAt(1)).setText("Execute Deploy");
+            ((TextView) ((LinearLayout) v(R.id.nd_deploy)).getChildAt(1)).setText(I18n.t("Execute Deploy"));
             Store.say(msg);
         });
     }
@@ -96,7 +96,7 @@ public class NewDeploymentFragment extends BaseFragment {
     private void render() {
         TextView imgText = v(R.id.nd_img_text);
         if (imgs.isEmpty()) {
-            imgText.setText("loading images…");
+            imgText.setText(I18n.t("loading images…"));
             UI.pill((TextView) v(R.id.nd_img_tag), "—", C.MUTED);
         } else {
             Models.ImageItem img = imgs.get(imgIdx);
@@ -137,7 +137,7 @@ public class NewDeploymentFragment extends BaseFragment {
             ((TextView) v(names[i])).setText(sd != null ? sd.name : "Server " + (i + 1));
             float used = sd != null ? (float) (sd.ram / 100.0) : 0f;
             ((TextView) v(frees[i])).setText(sd != null && sd.ramTotalMb > 0
-                    ? String.format(java.util.Locale.US, "%.1f GB RAM free", sd.ramFreeMb / 1024.0) : "RAM —");
+                    ? String.format(java.util.Locale.US, I18n.t("%.1f GB RAM free"), sd.ramFreeMb / 1024.0) : "RAM —");
             View bar = v(bars[i]);
             bar.setBackground(UI.rect(used < 0.7f ? C.GREEN : used < 0.9f ? C.AMBER : C.RED, 0, 0, 3));
             UI.fill(bar, used);

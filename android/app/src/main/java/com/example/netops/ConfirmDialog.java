@@ -15,6 +15,7 @@ public final class ConfirmDialog {
     public static void generic(final MainActivity act, String title, String body, String detail, String icon, final Runnable onConfirm) {
         final FrameLayout host = act.overlayHost();
         final View root = LayoutInflater.from(act).inflate(R.layout.view_confirm, host, false);
+        I18n.apply(root);
         ((TextView) root.findViewById(R.id.cf_title)).setText(title);
         ((TextView) root.findViewById(R.id.cf_body)).setText(body);
         ((TextView) root.findViewById(R.id.cf_session)).setText(detail);
@@ -39,11 +40,12 @@ public final class ConfirmDialog {
         final boolean restart = "restart".equals(action);
         final FrameLayout host = act.overlayHost();
         final View root = LayoutInflater.from(act).inflate(R.layout.view_confirm, host, false);
+        I18n.apply(root);
 
-        ((TextView) root.findViewById(R.id.cf_title)).setText(restart ? "Restart " + title + "?" : "Stop " + title + "?");
+        ((TextView) root.findViewById(R.id.cf_title)).setText(restart ? I18n.t("Restart ") + title + "?" : "Stop " + title + "?");
         ((TextView) root.findViewById(R.id.cf_body)).setText(restart
-                ? "This will stop and start the container on " + server + ". Active connections will drop for a few seconds."
-                : "The container on " + server + " will stop. Auto-healing will NOT restart it until you start it again.");
+                ? I18n.t("This will stop and start the container on ") + server + I18n.t(". Active connections will drop for a few seconds.")
+                : I18n.t("The container on ") + server + I18n.t(" will stop. Auto-healing will NOT restart it until you start it again."));
         ((TextView) root.findViewById(R.id.cf_session)).setText(detail);
         UI.icon((ImageView) root.findViewById(R.id.cf_icon), restart ? "restart" : "stop", C.ON_RED);
 

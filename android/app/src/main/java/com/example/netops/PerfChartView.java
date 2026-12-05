@@ -186,11 +186,11 @@ public class PerfChartView extends View {
             t1 = stepMs <= 60_000 ? f.format(new java.util.Date(a)) : f.format(new java.util.Date(a)) + " – " + f.format(new java.util.Date(b));
         } else t1 = "";
         String t2, t3;
-        if (rawCpu[sel] == null) { t2 = "Không có số liệu"; t3 = "(máy tắt hoặc chưa đo)"; }
+        if (rawCpu[sel] == null) { t2 = I18n.t("Không có số liệu"); t3 = I18n.t("(máy tắt hoặc chưa đo)"); }
         else {
             long avg = Math.round(rawCpu[sel]);
             Double mx = rawMax != null && sel < rawMax.length ? rawMax[sel] : null;
-            t2 = "CPU " + avg + "%" + (mx != null && Math.round(mx) > avg ? " · đỉnh " + Math.round(mx) + "%" : "");
+            t2 = "CPU " + avg + "%" + (mx != null && Math.round(mx) > avg ? I18n.t(" · đỉnh ") + Math.round(mx) + "%" : "");
             t3 = "RAM " + (rawRam != null && rawRam[sel] != null ? Math.round(rawRam[sel]) + "%" : "—");
         }
         float pad = 8f * d, lh = 14f * d;
@@ -220,7 +220,7 @@ public class PerfChartView extends View {
         float ty = 31.3f * d;
         Path th = new Path(); th.moveTo(0, ty); th.lineTo(w, ty);
         cv.drawPath(th, dash);
-        cv.drawText("ngưỡng cảnh báo 85%", w, 28f * d, heal);
+        cv.drawText(I18n.t("ngưỡng cảnh báo 85%"), w, 28f * d, heal);
         tooltip(cv, w, h, d);
     }
 }

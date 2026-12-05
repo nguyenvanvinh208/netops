@@ -42,11 +42,11 @@ public class AlertsFragment extends BaseFragment {
     private void render() {
         String sub;
         if (data == null) sub = "loading…";
-        else if (f == 0) sub = data.active + " active incidents · live";
-        else if (f == 1) sub = data.critical + " critical incidents · live";
-        else sub = data.resolved24h + " resolved in the last 24h";
+        else if (f == 0) sub = data.active + I18n.t(" active incidents · live");
+        else if (f == 1) sub = data.critical + I18n.t(" critical incidents · live");
+        else sub = data.resolved24h + I18n.t(" resolved in the last 24h");
         ((TextView) v(R.id.hdr_sub)).setText(sub);
-        UI.chips((LinearLayout) v(R.id.chips_al), new String[]{"All events", "Critical", "Resolved"}, f, false,
+        UI.chips((LinearLayout) v(R.id.chips_al), new String[]{I18n.t("All events"), I18n.t("Critical"), I18n.t("Resolved")}, f, false,
                 i -> { f = i; data = null; render(); load(); });
 
         LinearLayout list = v(R.id.al_list);
@@ -58,8 +58,8 @@ public class AlertsFragment extends BaseFragment {
             it.setBackground(UI.rect(C.CARD, C.STROKE, 1, 20));
             UI.tint(it.findViewById(R.id.al_tile), C.CYAN, 14);
             UI.icon((ImageView) it.findViewById(R.id.al_icon), "zap", C.CYAN);
-            ((TextView) it.findViewById(R.id.al_title)).setText("Auto-healing · " + heal.today + " recoveries today");
-            String last = heal.items != null && !heal.items.isEmpty() ? heal.items.get(0).message : "No automatic recovery yet";
+            ((TextView) it.findViewById(R.id.al_title)).setText("Auto-healing · " + heal.today + I18n.t(" recoveries today"));
+            String last = heal.items != null && !heal.items.isEmpty() ? heal.items.get(0).message : I18n.t("No automatic recovery yet");
             ((TextView) it.findViewById(R.id.al_sub)).setText(last);
             ((TextView) it.findViewById(R.id.al_time)).setText(heal.items != null && !heal.items.isEmpty() ? Fmt.ago(heal.items.get(0).createdAt) : "");
             it.setOnClickListener(x -> nav().go("healing"));
@@ -72,8 +72,8 @@ public class AlertsFragment extends BaseFragment {
             it.setBackground(UI.rect(C.CARD, UI.alpha(C.GREEN, 0.4f), 1, 20));
             UI.tint(it.findViewById(R.id.al_tile), C.GREEN, 14);
             UI.icon((ImageView) it.findViewById(R.id.al_icon), "check", C.GREEN);
-            ((TextView) it.findViewById(R.id.al_title)).setText(f == 2 ? "No resolved incidents" : "All systems normal");
-            ((TextView) it.findViewById(R.id.al_sub)).setText("No alerts match this filter");
+            ((TextView) it.findViewById(R.id.al_title)).setText(f == 2 ? I18n.t("No resolved incidents") : I18n.t("All systems normal"));
+            ((TextView) it.findViewById(R.id.al_sub)).setText(I18n.t("No alerts match this filter"));
             ((TextView) it.findViewById(R.id.al_time)).setText("");
             list.addView(it);
             return;
@@ -85,7 +85,7 @@ public class AlertsFragment extends BaseFragment {
             it.setBackground(UI.rect(C.CARD, a.active() && a.critical() ? UI.alpha(C.RED, 0.5f) : C.STROKE, 1, 20));
             UI.tint(it.findViewById(R.id.al_tile), col, 14);
             UI.icon((ImageView) it.findViewById(R.id.al_icon), icon, col);
-            ((TextView) it.findViewById(R.id.al_title)).setText(a.active() ? a.title : a.title + " · resolved");
+            ((TextView) it.findViewById(R.id.al_title)).setText(a.active() ? a.title : a.title + I18n.t(" · resolved"));
             String where = (a.container != null ? Data.prettyName(a.container, null) + " · " : "") + (a.serverName != null ? a.serverName : "");
             ((TextView) it.findViewById(R.id.al_sub)).setText(where);
             ((TextView) it.findViewById(R.id.al_time)).setText(Fmt.ago(a.active() ? a.createdAt : a.resolvedAt));

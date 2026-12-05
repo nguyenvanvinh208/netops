@@ -18,7 +18,7 @@ import okhttp3.ResponseBody;
  */
 public class ConnectingFragment extends BaseFragment {
     private static final String[] STEPS = {
-            "Resolving API host…", "Establishing SSH to servers…", "Authenticating (JWT + RBAC)…", "Opening SignalR channel…"};
+            I18n.t("Resolving API host…"), I18n.t("Establishing SSH to servers…"), I18n.t("Authenticating (JWT + RBAC)…"), I18n.t("Opening SignalR channel…")};
     private final String[] done = new String[4];
     private int step = 1;
     private boolean failed;
@@ -28,7 +28,7 @@ public class ConnectingFragment extends BaseFragment {
 
     @Override protected void init() {
         Data.Env env = Data.ENVS[Store.env];
-        ((TextView) v(R.id.cn_title)).setText("Connecting to " + env.name);
+        ((TextView) v(R.id.cn_title)).setText(I18n.t("Connecting to ") + env.name);
         ((TextView) v(R.id.cn_sub)).setText(ApiClient.BASE_URL.replace("https://", "").replace("/", ""));
         spin(v(R.id.cn_spin));
         int[] spins = {R.id.cn_s0_spin, R.id.cn_s1_spin, R.id.cn_s2_spin, R.id.cn_s3_spin};
@@ -67,9 +67,9 @@ public class ConnectingFragment extends BaseFragment {
     private void stepHealth() {
         final long t0 = System.currentTimeMillis();
         Net.call(this, ApiClient.plain().health(), (ResponseBody b) -> {
-            next("API reachable · " + (System.currentTimeMillis() - t0) + " ms");
+            next(I18n.t("API reachable · ") + (System.currentTimeMillis() - t0) + " ms");
             stepServers();
-        }, (code, msg) -> fail("Không kết nối được API: " + msg));
+        }, (code, msg) -> fail(I18n.t("Không kết nối được API: ") + msg));
     }
 
     // (2) backend SSH vào từng server
@@ -78,7 +78,7 @@ public class ConnectingFragment extends BaseFragment {
             if (o != null) Session.overview = o;
             int online = 0, total = o == null || o.servers == null ? 0 : o.servers.size();
             if (o != null && o.servers != null) for (Models.ServerDto s : o.servers) if (DashboardFragment.isUp(s)) online++;
-            next("SSH OK · " + online + "/" + total + " servers online");
+            next("SSH OK · " + online + "/" + total + I18n.t(" servers online"));
             stepAuth();
         }, (code, msg) -> fail(msg));
     }
@@ -88,18 +88,18 @@ public class ConnectingFragment extends BaseFragment {
         Net.call(this, ApiClient.get().me(), (Models.Profile p) -> {
             Session.profile = p;
             if (p != null && p.settings != null) SettingsFragment.applyFrom(p.settings);
-            next("Signed in as " + (p != null ? p.role : "user"));
+            next(I18n.t("Signed in as ") + (p != null ? p.role : "user"));
             stepRealtime();
         }, (code, msg) -> fail(msg));
     }
 
     // (4) SignalR: chờ tối đa 6 giây, không được thì vẫn vào app (dùng chế độ hỏi định kỳ)
     private void stepRealtime() {
-        if (Realtime.get().isConnected()) { next("Realtime connected"); finish(); return; }
-        rtl = c -> { if (c && step == 4 && isAdded()) { next("Realtime connected"); finish(); } };
+        if (Realtime.get().isConnected()) { next(I18n.t("Realtime connected")); finish(); return; }
+        rtl = c -> { if (c && step == 4 && isAdded()) { next(I18n.t("Realtime connected")); finish(); } };
         Realtime.get().onState(rtl);
         Realtime.get().start();
-        later(6000, () -> { if (step == 4) { next("Realtime unavailable · polling fallback"); finish(); } });
+        later(6000, () -> { if (step == 4) { next(I18n.t("Realtime unavailable · polling fallback")); finish(); } });
     }
 
     private void finish() {

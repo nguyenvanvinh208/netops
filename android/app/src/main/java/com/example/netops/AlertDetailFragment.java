@@ -19,7 +19,7 @@ public class AlertDetailFragment extends BaseFragment {
     @Override protected void init() {
         try { id = Integer.parseInt(arg()); } catch (Exception e) { id = 0; }
         ((TextView) v(R.id.hdr_sub)).setText("Incident #" + id);
-        ((TextView) v(R.id.ad_title)).setText("Loading…");
+        ((TextView) v(R.id.ad_title)).setText(I18n.t("Loading…"));
         tap(R.id.ad_fix, this::fix);
         tap(R.id.ad_ignore, this::ack);
         load();
@@ -35,13 +35,13 @@ public class AlertDetailFragment extends BaseFragment {
     }
 
     private static String kindLabel(String k) {
-        if (k == null) return "Value";
+        if (k == null) return I18n.t("Value");
         switch (k) {
             case "cpu": return "CPU peak";
             case "ram": return "RAM peak";
             case "disk": return "Disk";
             case "server_offline": return "SSH";
-            default: return "State";
+            default: return I18n.t("State");
         }
     }
 
@@ -49,7 +49,7 @@ public class AlertDetailFragment extends BaseFragment {
         Models.AlertDto a = d.alert;
         int sevCol = !a.active() ? C.GREEN : a.critical() ? C.RED : C.AMBER;
         TextView sev = v(R.id.ad_sev);
-        sev.setText(!a.active() ? "RESOLVED" : a.severity.toUpperCase());
+        sev.setText(!a.active() ? I18n.t("RESOLVED") : a.severity.toUpperCase());
         sev.setTextColor(sevCol);
         sev.setBackground(UI.rect(UI.alpha(sevCol, 0.14f), 0, 0, 99));
         ((TextView) v(R.id.ad_title)).setText(a.title);
@@ -59,7 +59,7 @@ public class AlertDetailFragment extends BaseFragment {
 
         String v0 = a.peakValue != null ? Math.round(a.peakValue) + "%" : a.value != null ? Math.round(a.value) + "%"
                 : "server_offline".equals(a.kind) ? "DOWN" : a.active() ? "DOWN" : "OK";
-        String[] labels = {kindLabel(a.kind), "Restarts", a.active() ? "Ongoing" : "Downtime"};
+        String[] labels = {kindLabel(a.kind), I18n.t("Restarts"), a.active() ? I18n.t("Ongoing") : I18n.t("Downtime")};
         String[] vals = {v0, String.valueOf(d.restarts), Fmt.span(a.durationSeconds)};
         int[] cols = {sevCol, d.restarts > 0 ? C.AMBER : C.TEXT, C.TEXT};
         int[] lid = {R.id.ad_l0, R.id.ad_l1, R.id.ad_l2}, vid = {R.id.ad_v0, R.id.ad_v1, R.id.ad_v2};
@@ -86,7 +86,7 @@ public class AlertDetailFragment extends BaseFragment {
                     : u.contains("WARN") ? C.AMBER : C.MUTED);
         }
         ((TextView) ((android.view.ViewGroup) v(R.id.ad_ignore)).getChildAt(0)).setText(
-                a.acknowledgedAt != null ? "Acknowledged" : "Acknowledge");
+                a.acknowledgedAt != null ? I18n.t("Acknowledged") : I18n.t("Acknowledge"));
     }
 
     private void fix() {
@@ -100,7 +100,7 @@ public class AlertDetailFragment extends BaseFragment {
         if (d == null) return;
         if (!Session.canOperate()) { nav().back(); return; }
         Net.call(this, ApiClient.get().ackAlert(id), (AuthModels.Msg m) -> {
-            Store.say(m != null && m.message != null ? m.message : "Acknowledged");
+            Store.say(m != null && m.message != null ? m.message : I18n.t("Acknowledged"));
             nav().back();
         });
     }

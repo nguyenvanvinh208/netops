@@ -38,6 +38,7 @@ public class MainActivity extends AppCompatActivity implements Nav.Listener {
         Theme.applySaved(this);          // sáng / tối – phải trước super.onCreate
         super.onCreate(savedInstanceState);
         C.load(this);                    // bảng màu Java theo chế độ hiện tại
+        I18n.init(this);                 // ngôn ngữ đã chọn (Tiếng Việt / English)
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         // Ve tran ca vung tai tho / camera khi xoay ngang (canh dai cua man hinh)
         if (Build.VERSION.SDK_INT >= 30) {
@@ -52,6 +53,7 @@ public class MainActivity extends AppCompatActivity implements Nav.Listener {
             getWindow().setStatusBarContrastEnforced(false);
         }
         setContentView(R.layout.activity_main);
+        I18n.apply(findViewById(android.R.id.content));   // thanh menu dưới cùng
 
         View rootView = findViewById(R.id.root);
         WindowInsetsControllerCompat ctl = WindowCompat.getInsetsController(getWindow(), rootView);

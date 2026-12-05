@@ -81,7 +81,7 @@ public class ServerFragment extends BaseFragment {
             ((TextView) v(R.id.mt_1)).setText(m.hasData ? Fmt.pct(m.cpuPeak) : "—");
             ((TextView) v(R.id.mt_2)).setText(m.hasData ? Fmt.pct(m.cpuMin) : "—");
             if (!m.hasData && !warned) warned = true; else if (!m.hasData) return;
-            if (!m.hasData) Store.say("Chưa có dữ liệu lịch sử cho khoảng này (mẫu được lưu mỗi phút)");
+            if (!m.hasData) Store.say(I18n.t("Chưa có dữ liệu lịch sử cho khoảng này (mẫu được lưu mỗi phút)"));
         });
     }
 
@@ -100,15 +100,15 @@ public class ServerFragment extends BaseFragment {
         long now = System.currentTimeMillis(), from = now - spanMs;
         String[] out = new String[5];
         for (int i = 0; i < 4; i++) out[i] = f.format(new java.util.Date(from + spanMs * i / 4));
-        out[4] = "Bây giờ";
+        out[4] = I18n.t("Bây giờ");
         return out;
     }
 
     /** "CPU cao nhất 100% lúc 20:31 hôm nay · RAM cao nhất 52% lúc 14:05 hôm qua" – trả lời câu "lúc nào tăng cao". */
     private static String peakNote(Models.Metrics m) {
-        if (!m.hasData || m.cpuPeakAtMs <= 0) return "Chưa có số liệu trong khoảng này.";
-        return "CPU cao nhất " + Math.round(m.cpuPeak) + "% lúc " + when(m.cpuPeakAtMs)
-                + "\nRAM cao nhất " + Math.round(m.ramPeak) + "% lúc " + when(m.ramPeakAtMs);
+        if (!m.hasData || m.cpuPeakAtMs <= 0) return I18n.t("Chưa có số liệu trong khoảng này.");
+        return I18n.t("CPU cao nhất ") + Math.round(m.cpuPeak) + I18n.t("% lúc ") + when(m.cpuPeakAtMs)
+                + I18n.t("\nRAM cao nhất ") + Math.round(m.ramPeak) + I18n.t("% lúc ") + when(m.ramPeakAtMs);
     }
 
     private boolean hotExpanded = false;
@@ -126,7 +126,7 @@ public class ServerFragment extends BaseFragment {
         title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         box.addView(title);
         if (all.isEmpty()) {
-            title.setText("Không có lần nào CPU vượt " + thr + "% trong khoảng này ✓");
+            title.setText(I18n.t("Không có lần nào CPU vượt ") + thr + I18n.t("% trong khoảng này ✓"));
             title.setTextColor(C.GREEN);
             return;
         }
@@ -134,12 +134,12 @@ public class ServerFragment extends BaseFragment {
         if (hotExpanded) {
             java.util.Collections.reverse(all);                                   // mới nhất trước
             show = all;
-            title.setText("Tất cả " + all.size() + " lần CPU vượt " + thr + "% (mới nhất trước)");
+            title.setText(I18n.t("Tất cả ") + all.size() + I18n.t(" lần CPU vượt ") + thr + I18n.t("% (mới nhất trước)"));
         } else {
             java.util.List<Models.HotEpisode> top = new java.util.ArrayList<>(all);
             java.util.Collections.sort(top, (a, b) -> a.peak != b.peak ? Double.compare(b.peak, a.peak) : Integer.compare(b.minutes, a.minutes));
             show = top.subList(0, Math.min(3, top.size()));
-            title.setText(all.size() <= 3 ? "Các lần CPU vượt " + thr + "%" : "3 lần CPU vượt " + thr + "% nặng nhất");
+            title.setText(all.size() <= 3 ? I18n.t("Các lần CPU vượt ") + thr + "%" : (I18n.isEn() ? "3 heaviest times CPU went above " + thr + "%" : "3 lần CPU vượt " + thr + "% nặng nhất"));
         }
         java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault());
         for (Models.HotEpisode e : show) {
@@ -147,7 +147,7 @@ public class ServerFragment extends BaseFragment {
             t.setTextSize(12); t.setTextColor(C.TEXT); t.setLineSpacing(0, 1.15f);
             String day = when(e.startMs).replaceFirst("^\\d{2}:\\d{2} ", "");   // "hôm nay" / "hôm qua" / "ngày 3/12"
             t.setText("•  " + hm.format(new java.util.Date(e.startMs)) + " – " + hm.format(new java.util.Date(e.endMs)) + " " + day
-                    + "  ·  " + e.minutes + " phút  ·  cao nhất " + Math.round(e.peak) + "%");
+                    + "  ·  " + e.minutes + I18n.t(" phút  ·  cao nhất ") + Math.round(e.peak) + "%");
             t.setPadding(0, UI.dp(4), 0, 0);
             box.addView(t);
         }
@@ -155,7 +155,7 @@ public class ServerFragment extends BaseFragment {
             TextView more = new TextView(act());
             more.setTextSize(12); more.setTextColor(C.CYAN);
             more.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
-            more.setText(hotExpanded ? "Thu gọn" : "Xem tất cả (" + all.size() + ") →");
+            more.setText(hotExpanded ? I18n.t("Thu gọn") : I18n.t("Xem tất cả (") + all.size() + ") →");
             more.setPadding(0, UI.dp(8), 0, UI.dp(4));
             more.setOnClickListener(x -> { hotExpanded = !hotExpanded; hotList(m); });
             box.addView(more);
@@ -171,8 +171,8 @@ public class ServerFragment extends BaseFragment {
         String hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(ms));
         int dd = c.get(java.util.Calendar.DAY_OF_YEAR) - t.get(java.util.Calendar.DAY_OF_YEAR)
                 + 365 * (c.get(java.util.Calendar.YEAR) - t.get(java.util.Calendar.YEAR));
-        if (dd == 0) return hm + " hôm nay";
-        if (dd == 1) return hm + " hôm qua";
+        if (dd == 0) return hm + I18n.t(" hôm nay");
+        if (dd == 1) return hm + I18n.t(" hôm qua");
         return hm + " ngày " + new java.text.SimpleDateFormat("d/M", java.util.Locale.getDefault()).format(new java.util.Date(ms));
     }
 

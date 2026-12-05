@@ -106,7 +106,7 @@ public class TerminalFragment extends BaseFragment {
     }
 
     private void status(boolean live) {
-        ((TextView) v(R.id.hdr_sub)).setText(live ? "SSH · streaming logs" : Realtime.get().isConnected() ? "SSH · paused (CTRL to resume)" : "connecting…");
+        ((TextView) v(R.id.hdr_sub)).setText(live ? I18n.t("SSH · streaming logs") : Realtime.get().isConnected() ? I18n.t("SSH · paused (CTRL to resume)") : "connecting…");
         TextView chip = v(R.id.tm_live);
         if (chip != null) {
             chip.setText(live ? "● LIVE" : "● PAUSED");
@@ -151,7 +151,7 @@ public class TerminalFragment extends BaseFragment {
                 Net.call(this, ApiClient.get().logs(serverId, name, n), (Models.Logs r) -> {
                     if (r != null && r.lines != null) for (String l : r.lines) addLog(l);
                 });
-            } else add("[netops] realtime chưa kết nối, thử lại sau vài giây", C.AMBER);
+            } else add(I18n.t("[netops] realtime chưa kết nối, thử lại sau vài giây"), C.AMBER);
             return;
         }
         Realtime.get().invoke("RunCommand", (res, err) -> {

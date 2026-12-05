@@ -43,9 +43,9 @@ public class SettingsFragment extends BaseFragment {
         android.os.PowerManager pm = (android.os.PowerManager) requireContext().getSystemService(android.content.Context.POWER_SERVICE);
         String pkg = requireContext().getPackageName();
         if (pm == null || pm.isIgnoringBatteryOptimizations(pkg)) return;
-        ConfirmDialog.generic(act(), "Cho NetOps chạy nền?",
-                "Để nhận cảnh báo khi đóng app mà không dùng Firebase, NetOps giữ một kết nối nền. Hãy cho phép bỏ tối ưu pin, nếu không máy có thể ngắt kết nối khi màn hình tắt.",
-                "Có thể đổi lại trong Cài đặt > Pin", "bell", () -> {
+        ConfirmDialog.generic(act(), I18n.t("Cho NetOps chạy nền?"),
+                I18n.t("Để nhận cảnh báo khi đóng app mà không dùng Firebase, NetOps giữ một kết nối nền. Hãy cho phép bỏ tối ưu pin, nếu không máy có thể ngắt kết nối khi màn hình tắt."),
+                I18n.t("Có thể đổi lại trong Cài đặt > Pin"), "bell", () -> {
                     try {
                         startActivity(new android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                                 android.net.Uri.parse("package:" + pkg)));

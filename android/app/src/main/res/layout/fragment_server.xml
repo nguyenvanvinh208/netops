@@ -179,7 +179,7 @@
                         style="@style/T.Med"
                         android:textSize="11sp"
                         android:textColor="@color/muted"
-                        android:text="Ổ đĩa" />
+                        android:text="Disk" />
                     <TextView
                         android:id="@+id/rs_2_v"
                         android:layout_width="wrap_content"

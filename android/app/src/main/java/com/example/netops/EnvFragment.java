@@ -26,7 +26,7 @@ public class EnvFragment extends BaseFragment {
             ((TextView) it.findViewById(R.id.env_name)).setText(e.name);
             UI.pill((TextView) it.findViewById(R.id.env_tag), e.tag, e.tagColor);
             ((TextView) it.findViewById(R.id.env_sub)).setText(e.sub);
-            ((TextView) it.findViewById(R.id.env_servers)).setText(e.servers + " servers online");
+            ((TextView) it.findViewById(R.id.env_servers)).setText(e.servers + I18n.t(" servers online"));
             ((TextView) it.findViewById(R.id.env_ping)).setText(e.ping);
 
             it.setBackground(UI.rect(sel ? C.FIELD : C.CARD, sel ? C.CYAN : C.STROKE, sel ? 1.5f : 1, 22));

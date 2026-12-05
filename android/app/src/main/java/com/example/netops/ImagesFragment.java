@@ -14,7 +14,7 @@ public class ImagesFragment extends BaseFragment {
 
     @Override protected void init() {
         ((TextView) v(R.id.hdr_title)).setText("Containers");
-        ((TextView) v(R.id.hdr_sub)).setText("Container images · loading…");
+        ((TextView) v(R.id.hdr_sub)).setText(I18n.t("Container images · loading…"));
         tap(R.id.hdr_add, () -> nav().go("newdeploy"));
         UI.segmented((LinearLayout) v(R.id.seg_img), new String[]{"Containers", "Images"}, 1, i -> { if (i == 0) nav().replace("containers"); });
         tap(R.id.im_sync, () -> load(true));
@@ -23,19 +23,19 @@ public class ImagesFragment extends BaseFragment {
     }
 
     private void load(final boolean refresh) {
-        if (refresh) Store.say("Syncing registry…");
+        if (refresh) Store.say(I18n.t("Syncing registry…"));
         Net.call(this, ApiClient.get().images(refresh), (Models.ImagesResp r) -> {
             if (r == null) return;
             Store.images = r;
             render(r);
-            if (refresh) Store.say("Registry synced · " + r.count + " images");
+            if (refresh) Store.say(I18n.t("Registry synced · ") + r.count + " images");
         });
     }
 
     private void render(Models.ImagesResp r) {
         boolean acr = "acr".equals(r.source);
-        ((TextView) v(R.id.hdr_sub)).setText((acr ? "Azure Container Registry" : "Images on servers") + " · " + r.count + " images");
-        ((TextView) v(R.id.im_reg_title)).setText(acr ? "Azure Container Registry" : "Local Docker (servers)");
+        ((TextView) v(R.id.hdr_sub)).setText((acr ? "Azure Container Registry" : I18n.t("Images on servers")) + " · " + r.count + " images");
+        ((TextView) v(R.id.im_reg_title)).setText(acr ? "Azure Container Registry" : I18n.t("Local Docker (servers)"));
         ((TextView) v(R.id.im_reg_host)).setText(r.registry != null ? r.registry : "—");
         UI.pill((TextView) v(R.id.im_reg_status), r.online ? "Online" : "Fallback", r.online ? C.GREEN : C.AMBER);
         ((TextView) v(R.id.im_count)).setText(String.valueOf(r.count));
@@ -57,7 +57,7 @@ public class ImagesFragment extends BaseFragment {
             ((TextView) it.findViewById(R.id.im_digest)).setText(dg);
             UI.pill((TextView) it.findViewById(R.id.im_tag), m.tag, tile);
             ((TextView) it.findViewById(R.id.im_size)).setText("Size  " + (m.size == null ? "—" : m.size));
-            ((TextView) it.findViewById(R.id.im_pushed)).setText((acr ? "Pushed  " : "Created  ") + (m.pushedAt == null ? "—" : Fmt.ago(m.pushedAt) + " ago"));
+            ((TextView) it.findViewById(R.id.im_pushed)).setText((acr ? "Pushed  " : "Created  ") + (m.pushedAt == null ? "—" : Fmt.ago(m.pushedAt) + I18n.t(" ago")));
             it.findViewById(R.id.im_deploy).setOnClickListener(x -> nav().go("newdeploy", m.fullName));
             list.addView(it);
         }
