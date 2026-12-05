@@ -69,14 +69,33 @@ public class ServerFragment extends BaseFragment {
             if (m.cpuPts != null) ch.setSeries(m.cpuPts, m.cpuMaxPts, m.ramPts);   // backend mới: có chỗ trống thật
             else ch.setPercent(m.cpu, m.ram);                                       // backend cũ
             int[] l = {R.id.pf_l0, R.id.pf_l1, R.id.pf_l2, R.id.pf_l3, R.id.pf_l4};
+            String[] lb = localLabels(r);                 // nhãn giờ theo giờ của điện thoại (server tính theo UTC)
             for (int i = 0; i < 5; i++)
-                ((TextView) v(l[i])).setText(m.labels != null && i < m.labels.size() ? m.labels.get(i) : "");
+                ((TextView) v(l[i])).setText(lb != null ? lb[i] : m.labels != null && i < m.labels.size() ? m.labels.get(i) : "");
             ((TextView) v(R.id.mt_0)).setText(m.hasData ? Fmt.pct(m.cpuAvg) : "—");
             ((TextView) v(R.id.mt_1)).setText(m.hasData ? Fmt.pct(m.cpuPeak) : "—");
             ((TextView) v(R.id.mt_2)).setText(m.hasData ? Fmt.pct(m.cpuMin) : "—");
             if (!m.hasData && !warned) warned = true; else if (!m.hasData) return;
             if (!m.hasData) Store.say("Chưa có dữ liệu lịch sử cho khoảng này (mẫu được lưu mỗi phút)");
         });
+    }
+
+    /** 5 mốc trục ngang (4 mốc + "Now") theo múi giờ của máy; 1H dùng nhãn tương đối từ server (-45m...). */
+    private static String[] localLabels(int range) {
+        long spanMs;
+        String pattern;
+        switch (range) {
+            case 1: spanMs = 24L * 3600_000; pattern = "HH:mm"; break;
+            case 2: spanMs = 7L * 86400_000; pattern = "d/M"; break;
+            case 3: spanMs = 30L * 86400_000; pattern = "d/M"; break;
+            default: return null;
+        }
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault());
+        long now = System.currentTimeMillis(), from = now - spanMs;
+        String[] out = new String[5];
+        for (int i = 0; i < 4; i++) out[i] = f.format(new java.util.Date(from + spanMs * i / 4));
+        out[4] = "Now";
+        return out;
     }
 
     private void containers() {

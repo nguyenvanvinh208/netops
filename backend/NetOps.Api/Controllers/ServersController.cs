@@ -80,6 +80,29 @@ namespace NetOps.Api.Controllers
                 cpuMax[b] = Math.Round(inB.Max(r => r.Cpu), 1);
             }
 
+            // Mẫu lưu ~1 lần/phút nhưng lệch vài giây, nên có ô 1 phút bị trống dù máy vẫn chạy.
+            // Lỗ ngắn (≤ 3 phút) nằm giữa 2 ô có dữ liệu -> nội suy; lỗ ở cuối (mẫu phút này chưa lưu) -> giữ giá trị cuối.
+            // Lỗ dài hơn = máy tắt / API không chạy thật -> để null cho biểu đồ để trống.
+            int maxRun = (int)Math.Floor(180 / step);
+            double?[] Bridge(double?[] a)
+            {
+                var r = (double?[])a.Clone();
+                int i = 0;
+                while (i < r.Length)
+                {
+                    if (r[i].HasValue) { i++; continue; }
+                    int s0 = i; while (i < r.Length && !r[i].HasValue) i++;
+                    int len = i - s0;
+                    bool hasPrev = s0 > 0, hasNext = i < r.Length;
+                    if (len > maxRun || !hasPrev) continue;
+                    for (int k = 0; k < len; k++)
+                        r[s0 + k] = hasNext
+                            ? Math.Round(r[s0 - 1]!.Value + (r[i]!.Value - r[s0 - 1]!.Value) * (k + 1) / (len + 1), 1)
+                            : r[s0 - 1];
+                }
+                return r;
+            }
+
             // ô trống (chưa có dữ liệu) lấy theo ô gần nhất để đường biểu đồ liền mạch
             double[] Fill(double?[] a)
             {
@@ -109,9 +132,9 @@ namespace NetOps.Api.Controllers
                 cpu = Fill(cpu),                 // bản cũ (đã lấp chỗ trống) – Web Admin đang dùng
                 ram = Fill(ram),
                 // bản mới cho app: null = không có mẫu đo (máy tắt / API chưa chạy) -> biểu đồ để trống, không vẽ đường giả
-                cpuPts = cpu,
-                ramPts = ram,
-                cpuMaxPts = cpuMax,
+                cpuPts = Bridge(cpu),
+                ramPts = Bridge(ram),
+                cpuMaxPts = Bridge(cpuMax),
                 firstAt = has ? rows[0].At : (DateTime?)null,
                 labels,
                 cpuAvg = has ? Math.Round(rows.Average(r => r.Cpu)) : 0,
