@@ -169,7 +169,9 @@ public class NewDeploymentFragment extends BaseFragment {
             String text = "";
             if (!inner.isEmpty()) {
                 java.util.Map<String, String> used = portsOn(serverId);
-                int host = 8888;
+                // web (cổng 80 trong) -> mở ra cổng 8888 cho khỏi đụng cổng 80 của máy;
+                // dịch vụ khác (redis 6379, adminer 8080...) -> giữ đúng số cổng quen thuộc nếu còn trống
+                int host = "80".equals(inner) ? 8888 : Integer.parseInt(inner);
                 while (used.containsKey(String.valueOf(host))) host++;
                 text = host + ":" + inner;
             }
