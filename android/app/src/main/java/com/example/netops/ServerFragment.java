@@ -27,7 +27,7 @@ public class ServerFragment extends BaseFragment {
             Session.overview = o;
             current();
         });
-        every(60_000, this::loadMetrics);   // biểu đồ: mẫu mới mỗi phút
+        every(30_000, this::loadMetrics);   // biểu đồ: server lưu 1 mẫu/phút, hỏi 30 giây/lần để trễ tối đa ~1,5 phút
     }
 
     private Models.ServerDto sd() {

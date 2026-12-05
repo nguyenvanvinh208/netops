@@ -52,10 +52,10 @@ namespace NetOps.Api.Controllers
 
             (TimeSpan span, int buckets) = range switch
             {
-                "1h" => (TimeSpan.FromHours(1), 12),
+                "1h" => (TimeSpan.FromHours(1), 60),      // 1 điểm/phút = đúng nhịp lưu mẫu, thấy được cả đợt tải ngắn
                 "7d" => (TimeSpan.FromDays(7), 28),
                 "30d" => (TimeSpan.FromDays(30), 30),
-                _ => (TimeSpan.FromHours(24), 24)
+                _ => (TimeSpan.FromHours(24), 48)
             };
             var now = DateTime.UtcNow;
             var from = now - span;
