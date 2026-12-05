@@ -40,7 +40,7 @@ public class ImagesFragment extends BaseFragment {
         UI.pill((TextView) v(R.id.im_reg_status), r.online ? "Online" : "Fallback", r.online ? C.GREEN : C.AMBER);
         ((TextView) v(R.id.im_count)).setText(String.valueOf(r.count));
         long sum = 0;                                            // tổng dung lượng các image (ổ đĩa đang chiếm)
-        if (r.items != null) for (Models.ImageItem m : r.items) sum += Math.max(0, m.sizeBytes);
+        if (r.items != null) for (Models.ImageItem m : r.items) sum += m.sizeBytes > 0 ? m.sizeBytes : parseSize(m.size);
         ((TextView) v(R.id.im_total)).setText(acr && r.totalSize != null ? r.totalSize : sum > 0 ? bytes(sum) : "—");
         String ago = r.syncedAt == null ? "—" : Fmt.ago(r.syncedAt);
         ((TextView) v(R.id.im_synced)).setText("now".equals(ago) ? I18n.t("vừa xong") : "—".equals(ago) ? ago : ago + I18n.t(" trước"));
@@ -68,7 +68,7 @@ public class ImagesFragment extends BaseFragment {
             if (NewDeploymentFragment.isSystemImage(m.repository)) {
                 // image là bộ phận của chính NetOps (API, Web Admin, Caddy, PostgreSQL, SQL Server): không cho deploy bản mới
                 dep.setAlpha(0.35f);
-                setDeployLabel(dep, en ? "System image · used by NetOps" : "Image hệ thống · đang dùng bởi NetOps");
+                setDeployLabel(dep, en ? "System image (NetOps)" : "Image hệ thống (NetOps)");
                 dep.setOnClickListener(x -> Store.say(en ? "This image is part of NetOps itself and needs its own config"
                         : "Image này là bộ phận của chính NetOps, cần cấu hình riêng nên không deploy mới"));
             } else {
@@ -88,9 +88,26 @@ public class ImagesFragment extends BaseFragment {
         }
     }
 
+    /** Docker ghi dung lượng theo hệ thập phân ("377MB", "25.9kB", "2.35GB") -> số byte. */
+    static long parseSize(String s) {
+        if (s == null) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([0-9.]+)\\s*([kKMGT]?)B").matcher(s.trim());
+        if (!m.find()) return 0;
+        double v;
+        try { v = Double.parseDouble(m.group(1)); } catch (NumberFormatException e) { return 0; }
+        switch (m.group(2).toUpperCase(java.util.Locale.US)) {
+            case "K": v *= 1e3; break;
+            case "M": v *= 1e6; break;
+            case "G": v *= 1e9; break;
+            case "T": v *= 1e12; break;
+        }
+        return (long) v;
+    }
+
+    /** Hiển thị cùng kiểu với Docker (hệ thập phân) để dễ đối chiếu với lệnh docker system df. */
     private static String bytes(long b) {
-        if (b >= 1L << 30) return String.format(java.util.Locale.US, "%.1f GB", b / (double) (1L << 30));
-        if (b >= 1L << 20) return String.format(java.util.Locale.US, "%.0f MB", b / (double) (1L << 20));
-        return String.format(java.util.Locale.US, "%.0f KB", b / 1024.0);
+        if (b >= 1_000_000_000L) return String.format(java.util.Locale.US, "%.2f GB", b / 1e9);
+        if (b >= 1_000_000L) return String.format(java.util.Locale.US, "%.0f MB", b / 1e6);
+        return String.format(java.util.Locale.US, "%.0f kB", b / 1e3);
     }
 }
