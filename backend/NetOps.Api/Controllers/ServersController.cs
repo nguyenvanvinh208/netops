@@ -68,6 +68,7 @@ namespace NetOps.Api.Controllers
             var step = span.TotalSeconds / buckets;
             var cpu = new double?[buckets];
             var ram = new double?[buckets];
+            var cpuMax = new double?[buckets];   // đỉnh trong từng ô: đợt tải ngắn không bị trung bình "làm phẳng"
             for (int b = 0; b < buckets; b++)
             {
                 var b0 = from.AddSeconds(b * step);
@@ -76,6 +77,7 @@ namespace NetOps.Api.Controllers
                 if (inB.Count == 0) continue;
                 cpu[b] = Math.Round(inB.Average(r => r.Cpu), 1);
                 ram[b] = Math.Round(inB.Average(r => r.Ram), 1);
+                cpuMax[b] = Math.Round(inB.Max(r => r.Cpu), 1);
             }
 
             // ô trống (chưa có dữ liệu) lấy theo ô gần nhất để đường biểu đồ liền mạch
@@ -104,8 +106,13 @@ namespace NetOps.Api.Controllers
                 range,
                 hasData = has,
                 samples = rows.Count,
-                cpu = Fill(cpu),
+                cpu = Fill(cpu),                 // bản cũ (đã lấp chỗ trống) – Web Admin đang dùng
                 ram = Fill(ram),
+                // bản mới cho app: null = không có mẫu đo (máy tắt / API chưa chạy) -> biểu đồ để trống, không vẽ đường giả
+                cpuPts = cpu,
+                ramPts = ram,
+                cpuMaxPts = cpuMax,
+                firstAt = has ? rows[0].At : (DateTime?)null,
                 labels,
                 cpuAvg = has ? Math.Round(rows.Average(r => r.Cpu)) : 0,
                 cpuPeak = has ? Math.Round(rows.Max(r => r.Cpu)) : 0,

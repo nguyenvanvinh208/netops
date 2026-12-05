@@ -237,7 +237,7 @@
                                 style="@style/T.Med"
                                 android:textSize="12sp"
                                 android:textColor="@color/text"
-                                android:text="CPU" />
+                                android:text="CPU trung bình" />
                         </LinearLayout>
                         <LinearLayout
                             android:layout_width="wrap_content"
@@ -256,6 +256,25 @@
                                 android:textSize="12sp"
                                 android:textColor="@color/text"
                                 android:text="RAM" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:divider="@drawable/gap_6"
+                            android:showDividers="middle"
+                            android:orientation="horizontal">
+                            <View android:layout_width="12dp"
+                                android:layout_height="2dp"
+                                android:alpha="0.6"
+                                android:background="@color/cyan" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                style="@style/T.Med"
+                                android:textSize="12sp"
+                                android:textColor="@color/muted"
+                                android:text="CPU đỉnh" />
                         </LinearLayout>
                 </LinearLayout>
                 <com.example.netops.PerfChartView android:id="@+id/pf_chart"

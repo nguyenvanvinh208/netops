@@ -42,6 +42,8 @@ AZURE_CLIENT_SECRET="${AZURE_CLIENT_SECRET:-}"
 AZURE_TENANT_ID="${AZURE_TENANT_ID:-}"
 AZ_RESTART_AFTER="${AZ_RESTART_AFTER:-4}"         # lần lỗi liên tiếp (phút) trước khi bật/khởi động lại máy
 AZ_REDEPLOY_AFTER="${AZ_REDEPLOY_AFTER:-12}"      # phút chờ sau khởi động lại trước khi redeploy
+AZ_UP_RESTART_AFTER="${AZ_UP_RESTART_AFTER:-20}"  # máy ảo VẪN SỐNG (còn trả HTTP / mở cổng) mà API lỗi: chỉ khởi động lại
+                                                  # máy sau ngần này phút – tránh reboot nhầm khi máy đang bận hoặc đang deploy
 STATE_DIR="${STATE_DIR:-/var/lib/netops-watchdog}"
 STATE_FILE="$STATE_DIR/state"
 
@@ -181,7 +183,13 @@ az_vm() {     # $1 = "" (đọc trạng thái) | start | restart | redeploy
 
 if [ "$result" != ok ] && [ -n "$AZURE_VM" ]; then
   mins_since_level=$(( (now - AZ_AT) / 60 ))
-  if [ "$AZ_LEVEL" -eq 0 ] && [ "$FAILS" -ge "$AZ_RESTART_AFTER" ] && { [ "$vm" = down ] || [ -z "$HEAL_SSH_KEY" ] || { [ "$HEALED" = 1 ] && [ "$FAILS" -ge $((HEAL_AFTER + 3)) ]; }; }; then
+  # Máy ảo không phản hồi gì (tắt/treo/mất mạng) -> bật/khởi động lại sau AZ_RESTART_AFTER phút.
+  # Máy ảo còn sống (CPU bận, đang deploy, container lỗi...) -> khởi động lại cả máy là quá tay:
+  # chờ lâu hơn (AZ_UP_RESTART_AFTER) để deploy/tải nặng kịp xong và để HEAL (docker compose up) làm trước.
+  az_due=0
+  if [ "$vm" != up ] && [ "$FAILS" -ge "$AZ_RESTART_AFTER" ]; then az_due=1; fi
+  if [ "$vm" = up ] && [ "$FAILS" -ge "$AZ_UP_RESTART_AFTER" ]; then az_due=1; fi
+  if [ "$AZ_LEVEL" -eq 0 ] && [ "$az_due" = 1 ]; then
     power=$(az_vm "" 2>/dev/null || echo "error")
     case "$power" in
       deallocated|stopped) op=start ;;

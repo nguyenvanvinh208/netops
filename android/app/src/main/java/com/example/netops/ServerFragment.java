@@ -65,7 +65,9 @@ public class ServerFragment extends BaseFragment {
         final int r = Store.perfRange;
         Net.call(this, ApiClient.get().metrics(srv, RANGES[r]), (Models.Metrics m) -> {
             if (m == null || r != Store.perfRange) return;
-            ((PerfChartView) v(R.id.pf_chart)).setPercent(m.cpu, m.ram);
+            PerfChartView ch = v(R.id.pf_chart);
+            if (m.cpuPts != null) ch.setSeries(m.cpuPts, m.cpuMaxPts, m.ramPts);   // backend mới: có chỗ trống thật
+            else ch.setPercent(m.cpu, m.ram);                                       // backend cũ
             int[] l = {R.id.pf_l0, R.id.pf_l1, R.id.pf_l2, R.id.pf_l3, R.id.pf_l4};
             for (int i = 0; i < 5; i++)
                 ((TextView) v(l[i])).setText(m.labels != null && i < m.labels.size() ? m.labels.get(i) : "");
