@@ -53,7 +53,8 @@ namespace NetOps.Api.Services
         public async Task<(VmInfo? Vm, string? Error)> VmStateAsync(string vm, bool fresh = false)
         {
             if (vm == "") return (null, null);
-            if (!fresh && _vmCache.TryGetValue(vm, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromSeconds(60)) return (c.Vm, c.Error);
+            // kết quả tốt giữ 60 giây; kết quả lỗi chỉ giữ 10 giây để tự hết lỗi nhanh khi Azure / quyền đã sẵn sàng
+            if (!fresh && _vmCache.TryGetValue(vm, out var c) && DateTime.UtcNow - c.At < TimeSpan.FromSeconds(c.Vm != null ? 60 : 10)) return (c.Vm, c.Error);
             try
             {
                 if (!await _az.EnsureReadyAsync()) return Cache(vm, null, _az.LastError);

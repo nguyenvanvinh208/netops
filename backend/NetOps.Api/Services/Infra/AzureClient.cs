@@ -38,6 +38,7 @@ namespace NetOps.Api.Services
         private readonly IHttpClientFactory _http;
         private readonly ILogger<AzureClient> _log;
         private readonly SemaphoreSlim _tokenLock = new(1, 1);
+        private readonly SemaphoreSlim _metaLock = new(1, 1);   // nhiều yêu cầu cùng lúc chỉ đọc metadata 1 lần, các yêu cầu khác CHỜ
         private string? _token;
         private DateTime _tokenExp;
         private string _sub = "", _rg = "", _loc = "", _selfVm = "";
@@ -69,11 +70,15 @@ namespace NetOps.Api.Services
         public async Task<bool> EnsureReadyAsync()
         {
             if (!_o.Enabled) { LastError = "Infra:Enabled = false"; return false; }
-            if ((_sub == "" || _rg == "" || _loc == "" || _selfVm == "") && DateTime.UtcNow - _metaTried > TimeSpan.FromMinutes(5))
+            if (_sub == "" || _rg == "" || _loc == "" || _selfVm == "")
             {
-                _metaTried = DateTime.UtcNow;
+                await _metaLock.WaitAsync();
                 try
                 {
+                    // kiểm tra lại sau khi chờ: yêu cầu trước có thể đã đọc xong
+                    if ((_sub == "" || _rg == "" || _loc == "" || _selfVm == "") && DateTime.UtcNow - _metaTried > TimeSpan.FromSeconds(30))
+                    {
+                        _metaTried = DateTime.UtcNow;
                     using var req = new HttpRequestMessage(HttpMethod.Get, Imds + "/instance/compute?api-version=2021-02-01");
                     req.Headers.Add("Metadata", "true");
                     using var res = await Client(TimeSpan.FromSeconds(3)).SendAsync(req);
@@ -82,8 +87,10 @@ namespace NetOps.Api.Services
                     if (_rg == "") _rg = (string?)j["resourceGroupName"] ?? "";
                     if (_loc == "") _loc = (string?)j["location"] ?? "";
                     _selfVm = (string?)j["name"] ?? "";
+                    }
                 }
                 catch (Exception ex) { _log.LogInformation("Không đọc được Azure metadata (không chạy trên VM Azure?): {Msg}", ex.Message); }
+                finally { _metaLock.Release(); }
             }
             if (_sub == "" || _rg == "") { LastError = "Chưa biết subscription / resource group (đặt Infra__SubscriptionId, Infra__ResourceGroup)."; return false; }
             try { await TokenAsync(); LastError = null; return true; }
