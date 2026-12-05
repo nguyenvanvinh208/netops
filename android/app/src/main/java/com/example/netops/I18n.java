@@ -366,7 +366,6 @@ public final class I18n {
             {"Scale: off", "Nâng cấp: tắt"},
             {"Scale: auto", "Nâng cấp: tự động"},
             {"Scale: suggest", "Nâng cấp: đề xuất"},
-            {"Restart", "Khởi động lại máy"},
             {"The Viewer role cannot deploy", "Vai trò Viewer không được deploy"},
             {"No images yet", "Chưa có image nào"},
             {"Container name: letters, digits, - _ . (no spaces)", "Tên container: chữ, số, - _ . (không dấu cách)"},
