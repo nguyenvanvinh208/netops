@@ -1,0 +1,11 @@
+[Unit]
+Description=Chay NetOps watchdog moi 60 giay
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=60
+AccuracySec=5
+Unit=netops-watchdog.service
+
+[Install]
+WantedBy=timers.target

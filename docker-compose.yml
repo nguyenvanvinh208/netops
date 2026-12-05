@@ -14,6 +14,27 @@ services:
       Monitoring__Servers__1__Name: ${SERVER2_NAME:-netops-server2}
       Monitoring__Servers__1__Host: ${SERVER2_HOST}
       Monitoring__Servers__1__User: ${SERVER2_USER:-azureuser}
+      # Tên máy ảo trên Azure (để NetOps tự bật lại / redeploy / đổi cỡ / dựng lại). Bỏ trống = chỉ giám sát
+      Monitoring__Servers__0__AzureVm: ${SERVER1_AZURE_VM:-}
+      Monitoring__Servers__0__Role: App
+      Monitoring__Servers__1__AzureVm: ${SERVER2_AZURE_VM:-}
+      Monitoring__Servers__1__Role: Database
+      # Server 3 (web server Web Admin) – tùy chọn
+      Monitoring__Servers__2__Name: ${SERVER3_NAME:-netops-web}
+      Monitoring__Servers__2__Host: ${SERVER3_HOST:-}
+      Monitoring__Servers__2__User: ${SERVER3_USER:-azureuser}
+      Monitoring__Servers__2__AzureVm: ${SERVER3_AZURE_VM:-}
+      Monitoring__Servers__2__Role: Web
+      # Lớp hạ tầng: để trống = dùng Managed Identity + metadata của máy ảo Server 1
+      Infra__Enabled: ${INFRA_ENABLED:-true}
+      Infra__ClientId: ${AZURE_CLIENT_ID:-}
+      Infra__ClientSecret: ${AZURE_CLIENT_SECRET:-}
+      Infra__TenantId: ${AZURE_TENANT_ID:-}
+      Infra__SubscriptionId: ${AZURE_SUBSCRIPTION_ID:-}
+      Infra__ResourceGroup: ${AZURE_RESOURCE_GROUP:-}
+      # Telegram: cảnh báo nghiêm trọng + sự kiện hạ tầng (dùng chung bot với watchdog Server 3)
+      Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-}
+      Telegram__ChatId: ${TELEGRAM_CHAT_ID:-}
       # Backup lên Azure Blob: SAS URL của container "backups" (để trống = lưu trên ổ đĩa Server 2)
       Backup__BlobSasUrl: ${BACKUP_BLOB_SAS_URL:-}
       Backup__Databases__0__Container: ${PG_CONTAINER:-postgres}
@@ -32,6 +53,8 @@ services:
       Seed__AdminPassword: ${ADMIN_PASSWORD:-}
     volumes:
       - ${SSH_KEY_PATH:-/home/azureuser/.ssh/netops_monitor}:/run/secrets/netops_ssh_key:ro
+      # trạng thái lớp hạ tầng (chính sách, công thức container, lịch sử) – nằm trên Server 1, không phụ thuộc DB ở Server 2
+      - netops_data:/app/data
 
   caddy:
     image: caddy:2
@@ -49,3 +72,4 @@ services:
 
 volumes:
   caddy_data:
+  netops_data:

@@ -1,0 +1,13 @@
+[Unit]
+Description=NetOps watchdog - kiem tra Server 1 / API tu ben ngoai
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/netops-watchdog
+# chạy với quyền hạn tối thiểu cần thiết
+NoNewPrivileges=yes
+ProtectSystem=full
+ReadWritePaths=/var/lib/netops-watchdog /var/www/netops-admin
+PrivateTmp=yes
