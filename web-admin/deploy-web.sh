@@ -48,7 +48,7 @@ for i in $(seq 1 30); do
   sleep 2
 done
 echo ">> Container:"
-sudo $COMPOSE ps --format 'table {{.Name}}\t{{.Status}}'
+sudo docker ps --filter "label=com.docker.compose.project=netops-web" --format 'table {{.Names}}\t{{.Status}}' || true
 
 # 6) Watchdog (systemd, ngoài Docker) – cập nhật script nếu đã cài
 if [ -f /etc/netops-watchdog.env ]; then

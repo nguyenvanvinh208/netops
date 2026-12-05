@@ -184,9 +184,7 @@ select.input {
 .alert-inline.info { background: var(--brand-soft); color: var(--brand); }
 @media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } }
 
-.logo-mark { width: 34px; height: 34px; display: grid; gap: 4px; padding: 6px 5px; border-radius: 8px; background: var(--brand); flex: none; }
-.logo-mark i { display: block; border-radius: 2px; background: var(--brand-ink); opacity: .9; position: relative; }
-.logo-mark i::after { content: ""; position: absolute; left: 3px; top: 50%; width: 3px; height: 3px; margin-top: -1.5px; border-radius: 50%; background: var(--brand); }
+.logo-mark { display: block; flex: none; border-radius: 8px; }
 
 /* ---------------------------------------------------------- khung ứng dụng */
 .shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }

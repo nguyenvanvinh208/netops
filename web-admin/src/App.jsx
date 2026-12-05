@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import Logo from './components/Logo.jsx';
 import {
   LuLayoutDashboard, LuChartColumn, LuUsers, LuKeyRound, LuBell, LuDatabase, LuHeartPulse, LuScrollText,
   LuSearch, LuSun, LuMoon, LuMonitor, LuLogOut, LuMenu, LuUserPlus, LuEye, LuEyeOff, LuServerCog
@@ -69,7 +70,7 @@ function Login({ onDone }) {
   return (
     <main className="login">
       <section className="login-art" aria-hidden="true">
-        <div className="wordmark"><span className="logo-mark"><i /><i /></span>NetOps</div>
+        <div className="wordmark"><Logo />NetOps</div>
         <blockquote>Mọi server, container và bản sao lưu — trong một tủ rack.</blockquote>
         <div className="rack-demo">
           {['Server 1 · API', 'Server 2 · Database', 'Server 3 · Web Admin'].map((n, i) => (
@@ -157,7 +158,7 @@ function Shell({ onLogout }) {
     <AppCtx.Provider value={ctx}>
       <div className={'shell' + (navOpen ? ' nav-open' : '')}>
         <nav className="sidebar" aria-label="Điều hướng chính">
-          <div className="wordmark"><span className="logo-mark"><i /><i /></span><div>NetOps<small>Trang quản trị</small></div></div>
+          <div className="wordmark"><Logo /><div>NetOps<small>Trang quản trị</small></div></div>
           {groups.map(g => (
             <div key={g}>
               <div className="nav-group">{g}</div>
