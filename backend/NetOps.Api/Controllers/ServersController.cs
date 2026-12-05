@@ -126,6 +126,29 @@ namespace NetOps.Api.Controllers
             static long Ms(DateTime t) => new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
             var cpuTop = has ? rows.OrderByDescending(r => r.Cpu).ThenByDescending(r => r.At).First() : null;
             var ramTop = has ? rows.OrderByDescending(r => r.Ram).ThenByDescending(r => r.At).First() : null;
+            // Các LẦN quá tải: chuỗi mẫu liên tiếp có CPU ≥ ngưỡng (mẫu cách nhau ≤ 3 phút coi là cùng 1 lần)
+            const double hot = 85;
+            var episodes = new List<object>();
+            DateTime? eStart = null, eEnd = null; double ePeak = 0;
+            void Close()
+            {
+                if (eStart == null) return;
+                var mins = Math.Max(1, (int)Math.Round((eEnd!.Value - eStart.Value).TotalMinutes) + 1);   // mỗi mẫu đại diện ~1 phút
+                episodes.Add(new { startMs = Ms(eStart.Value), endMs = Ms(eEnd.Value.AddMinutes(1)), minutes = mins, peak = Math.Round(ePeak) });
+                eStart = null;
+            }
+            foreach (var r in rows)
+            {
+                if (r.Cpu >= hot)
+                {
+                    if (eStart != null && (r.At - eEnd!.Value).TotalMinutes > 3) Close();
+                    if (eStart == null) { eStart = r.At; ePeak = 0; }
+                    eEnd = r.At; ePeak = Math.Max(ePeak, r.Cpu);
+                }
+                else Close();                                   // mẫu bình thường -> kết thúc lần quá tải đang mở
+            }
+            Close();
+
             return Ok(new
             {
                 serverId = id,
@@ -145,6 +168,8 @@ namespace NetOps.Api.Controllers
                 cpuPeakAtMs = cpuTop != null ? Ms(cpuTop.At) : 0,
                 ramPeak = ramTop != null ? Math.Round(ramTop.Ram) : 0,
                 ramPeakAtMs = ramTop != null ? Ms(ramTop.At) : 0,
+                hotThreshold = hot,
+                hotEpisodes = episodes.TakeLast(50).ToList(),   // theo thời gian, cũ -> mới (tối đa 50 lần gần nhất)
                 labels,
                 cpuAvg = has ? Math.Round(rows.Average(r => r.Cpu)) : 0,
                 cpuPeak = has ? Math.Round(rows.Max(r => r.Cpu)) : 0,

@@ -76,6 +76,7 @@ public class ServerFragment extends BaseFragment {
             for (int i = 0; i < 5; i++)
                 ((TextView) v(l[i])).setText(lb != null ? lb[i] : m.labels != null && i < m.labels.size() ? m.labels.get(i) : "");
             ((TextView) v(R.id.pf_peak_note)).setText(peakNote(m));
+            hotList(m);
             ((TextView) v(R.id.mt_0)).setText(m.hasData ? Fmt.pct(m.cpuAvg) : "—");
             ((TextView) v(R.id.mt_1)).setText(m.hasData ? Fmt.pct(m.cpuPeak) : "—");
             ((TextView) v(R.id.mt_2)).setText(m.hasData ? Fmt.pct(m.cpuMin) : "—");
@@ -108,6 +109,60 @@ public class ServerFragment extends BaseFragment {
         if (!m.hasData || m.cpuPeakAtMs <= 0) return "Chưa có số liệu trong khoảng này.";
         return "CPU cao nhất " + Math.round(m.cpuPeak) + "% lúc " + when(m.cpuPeakAtMs)
                 + "\nRAM cao nhất " + Math.round(m.ramPeak) + "% lúc " + when(m.ramPeakAtMs);
+    }
+
+    private boolean hotExpanded = false;
+
+    /** "Các lần CPU vượt 85%": mặc định 3 lần nặng nhất, bấm "Xem tất cả" để mở hết (mới nhất trước). */
+    private void hotList(final Models.Metrics m) {
+        LinearLayout box = v(R.id.pf_hot);
+        box.removeAllViews();
+        java.util.List<Models.HotEpisode> all = m.hotEpisodes != null ? new java.util.ArrayList<>(m.hotEpisodes) : new java.util.ArrayList<>();
+        if (!m.hasData) { box.setVisibility(View.GONE); return; }
+        box.setVisibility(View.VISIBLE);
+        long thr = Math.round(m.hotThreshold > 0 ? m.hotThreshold : 85);
+        TextView title = new TextView(act());
+        title.setTextSize(13); title.setTextColor(C.TEXT);
+        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        box.addView(title);
+        if (all.isEmpty()) {
+            title.setText("Không có lần nào CPU vượt " + thr + "% trong khoảng này ✓");
+            title.setTextColor(C.GREEN);
+            return;
+        }
+        java.util.List<Models.HotEpisode> show;
+        if (hotExpanded) {
+            java.util.Collections.reverse(all);                                   // mới nhất trước
+            show = all;
+            title.setText("Tất cả " + all.size() + " lần CPU vượt " + thr + "% (mới nhất trước)");
+        } else {
+            java.util.List<Models.HotEpisode> top = new java.util.ArrayList<>(all);
+            java.util.Collections.sort(top, (a, b) -> a.peak != b.peak ? Double.compare(b.peak, a.peak) : Integer.compare(b.minutes, a.minutes));
+            show = top.subList(0, Math.min(3, top.size()));
+            title.setText(all.size() <= 3 ? "Các lần CPU vượt " + thr + "%" : "3 lần CPU vượt " + thr + "% nặng nhất");
+        }
+        java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault());
+        for (Models.HotEpisode e : show) {
+            TextView t = new TextView(act());
+            t.setTextSize(12); t.setTextColor(C.TEXT); t.setLineSpacing(0, 1.15f);
+            String day = when(e.startMs).replaceFirst("^\\d{2}:\\d{2} ", "");   // "hôm nay" / "hôm qua" / "ngày 3/12"
+            t.setText("•  " + hm.format(new java.util.Date(e.startMs)) + " – " + hm.format(new java.util.Date(e.endMs)) + " " + day
+                    + "  ·  " + e.minutes + " phút  ·  cao nhất " + Math.round(e.peak) + "%");
+            t.setPadding(0, UI.dp(4), 0, 0);
+            box.addView(t);
+        }
+        if (all.size() > 3) {
+            TextView more = new TextView(act());
+            more.setTextSize(12); more.setTextColor(C.CYAN);
+            more.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            more.setText(hotExpanded ? "Thu gọn" : "Xem tất cả (" + all.size() + ") →");
+            more.setPadding(0, UI.dp(8), 0, UI.dp(4));
+            more.setOnClickListener(x -> { hotExpanded = !hotExpanded; hotList(m); });
+            box.addView(more);
+        }
+        View gap = new View(act());
+        gap.setLayoutParams(new LinearLayout.LayoutParams(1, UI.dp(6)));
+        box.addView(gap);
     }
 
     private static String when(long ms) {

@@ -339,6 +339,12 @@
                             android:textColor="@color/muted"
                             android:text="" />
                 </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/pf_hot"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone" />
                 <TextView
                     android:id="@+id/pf_peak_note"
                     android:layout_width="match_parent"

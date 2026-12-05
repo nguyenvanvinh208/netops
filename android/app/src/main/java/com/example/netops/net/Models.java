@@ -33,6 +33,9 @@ public final class Models {
     }
 
     // ------------------------------------------------------------------ servers
+    /** 1 lần quá tải: CPU ≥ ngưỡng liên tục từ startMs tới endMs. */
+    public static class HotEpisode { public long startMs, endMs; public int minutes; public double peak; }
+
     public static class Metrics {
         public int serverId, samples;
         public String range;
@@ -41,6 +44,8 @@ public final class Models {
         public Double[] cpuPts, ramPts, cpuMaxPts;   // null trong mảng = không có mẫu đo ở khoảng đó
         public long fromMs, stepMs, cpuPeakAtMs, ramPeakAtMs;   // epoch ms (UTC) – đổi sang giờ điện thoại khi hiển thị
         public double ramPeak;
+        public double hotThreshold;
+        public List<HotEpisode> hotEpisodes;   // các lần CPU vượt ngưỡng, cũ -> mới
         public List<String> labels;
         public double cpuAvg, cpuPeak, cpuMin, ramAvg;
     }
