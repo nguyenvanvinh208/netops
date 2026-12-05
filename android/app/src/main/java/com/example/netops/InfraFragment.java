@@ -78,7 +78,7 @@ public class InfraFragment extends BaseFragment {
                 c.addView(text(a.title + " · " + a.serverName, 14, C.TEXT, true));
                 c.addView(text(a.reason + " · " + Fmt.ago(a.createdAt) + " trước", 12, C.MUTED, false));
                 if (Session.isAdmin()) {
-                    LinearLayout row = buttons(c);
+                    ViewGroup row = buttons(c);
                     row.addView(button("Từ chối", C.MUTED, () -> decide(a, false)));
                     row.addView(button("Duyệt", C.CYAN, () -> decide(a, true)));
                 }
@@ -150,7 +150,7 @@ public class InfraFragment extends BaseFragment {
         // chính sách (Admin bấm để đổi)
         if (s.policy != null && s.azureVm != null && !s.azureVm.isEmpty()) {
             c.addView(gap(10));
-            LinearLayout pol = buttons(c);
+            ViewGroup pol = buttons(c);
             pol.addView(toggle("Tự bật lại", s.policy.autoRestart, s.self, () -> policy(s, "autoRestart", !s.policy.autoRestart)));
             pol.addView(toggle("Tự dựng lại", s.policy.autoRebuild, s.self, () -> policy(s, "autoRebuild", !s.policy.autoRebuild)));
             pol.addView(toggle("Tự cài lại container", s.policy.autoReinstall, false, () -> policy(s, "autoReinstall", !s.policy.autoReinstall)));
@@ -162,7 +162,7 @@ public class InfraFragment extends BaseFragment {
 
         // thao tác
         c.addView(gap(10));
-        LinearLayout row = buttons(c);
+        ViewGroup row = buttons(c);
         boolean hasVm = s.azureVm != null && !s.azureVm.isEmpty() && s.vm != null;
         boolean busy = s.pending != null;
         if (hasVm && !busy) {
@@ -176,7 +176,7 @@ public class InfraFragment extends BaseFragment {
         }
         if (!busy && s.missing != null && !s.missing.isEmpty()) row.addView(button("Cài lại " + s.missing.size() + " container", C.AMBER, () -> act(s, "reinstall", null)));
         if (!busy && s.managed && Session.isAdmin()) row.addView(button("Xóa server", C.RED, () -> deleteServer(s)));
-        if (row.getChildCount() == 0) ((View) row.getParent()).setVisibility(View.GONE);
+        if (row.getChildCount() == 0) row.setVisibility(View.GONE);
         return c;
     }
 
@@ -355,13 +355,10 @@ public class InfraFragment extends BaseFragment {
         return r;
     }
 
-    /** Hàng nút cuộn ngang (màn hẹp không đủ chỗ). */
-    private LinearLayout buttons(LinearLayout parent) {
-        HorizontalScrollView hs = new HorizontalScrollView(act());
-        hs.setHorizontalScrollBarEnabled(false);
-        LinearLayout r = row();
-        hs.addView(r);
-        parent.addView(hs);
+    /** Hàng nút tự xuống dòng khi hết chỗ (trước là cuộn ngang nên nút cuối bị cắt chữ). */
+    private ViewGroup buttons(LinearLayout parent) {
+        FlowLayout r = new FlowLayout(act());
+        parent.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return r;
     }
 
