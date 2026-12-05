@@ -105,6 +105,35 @@ public class ContainerDetailFragment extends BaseFragment {
         ContainerUi.tintButton(stop, C.RED, can, () -> ConfirmDialog.show(act(), title, d.serverName, detail, "stop",
                 () -> ContainerUi.act(this, serverId, name, "stop", this::load)));
         ContainerUi.tintButton(start, C.GREEN, can, () -> ContainerUi.act(this, serverId, name, "start", this::load));
+
+        // Xóa container: chỉ Admin, không áp dụng cho container hệ thống (được bảo vệ)
+        TextView del = v(R.id.cd_delete), note = v(R.id.cd_delete_note);
+        del.setVisibility(View.VISIBLE);
+        note.setVisibility(View.VISIBLE);
+        boolean canDel = Session.isAdmin() && !d.isProtected;
+        del.setAlpha(canDel ? 1f : 0.4f);
+        del.setBackground(UI.rect(UI.alpha(C.RED, 0.08f), UI.alpha(C.RED, 0.35f), 1, 14));
+        note.setText(d.isProtected
+                ? (I18n.isEn() ? "System container of NetOps – cannot be deleted" : "Container hệ thống của NetOps – không thể xóa")
+                : !Session.isAdmin()
+                ? (I18n.isEn() ? "Only Admins can delete containers" : "Chỉ Admin được xóa container")
+                : (I18n.isEn() ? "Removes the container. Data in volumes is kept." : "Xóa hẳn container. Dữ liệu trong volume vẫn được giữ."));
+        del.setOnClickListener(x -> {
+            if (!canDel) { Store.say(note.getText().toString()); return; }
+            ConfirmDialog.generic(act(),
+                    (I18n.isEn() ? "Delete " : "Xóa ") + d.name + "?",
+                    I18n.isEn() ? "The container is stopped and removed from " + d.serverName + ". NetOps will not reinstall it."
+                            : "Container sẽ bị dừng và xóa khỏi " + d.serverName + ". NetOps sẽ không tự cài lại nó.",
+                    d.name + " · " + d.image, "trash", this::remove);
+        });
+    }
+
+    private void remove() {
+        Store.say((I18n.isEn() ? "Deleting " : "Đang xóa ") + name + "…");
+        Net.call(this, ApiClient.get().removeContainer(serverId, name), (AuthModels.Msg m) -> {
+            Store.say(m != null && m.message != null ? m.message : "Deleted");
+            nav().replace("containers");
+        });
     }
 
     /** Bam vao dong "Restart policy" de bat/tat auto-healing cho container nay. */

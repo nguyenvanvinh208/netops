@@ -70,6 +70,9 @@ public interface ApiService {
     @POST("api/Containers/{sid}/{name}/{action}")
     Call<AuthModels.Msg> containerAction(@Path("sid") int serverId, @Path("name") String name, @Path("action") String action);
 
+    @DELETE("api/Containers/{sid}/{name}")
+    Call<AuthModels.Msg> removeContainer(@Path("sid") int serverId, @Path("name") String name);
+
     @PUT("api/Containers/{sid}/{name}/policy")
     Call<AuthModels.Msg> setPolicy(@Path("sid") int serverId, @Path("name") String name, @Body Models.PolicyRequest body);
 
