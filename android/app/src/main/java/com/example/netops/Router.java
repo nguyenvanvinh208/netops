@@ -34,6 +34,7 @@ public final class Router {
             case "profile": f = new ProfileFragment(); break;
             case "sshkeys": f = new SshKeysFragment(); break;
             case "settings": f = new SettingsFragment(); break;
+            case "infra": f = new InfraFragment(); break;
             default: f = new SplashFragment();
         }
         Bundle b = new Bundle();
@@ -49,7 +50,7 @@ public final class Router {
             case "containers": case "container": case "images": return 1;
             case "database": case "restore": case "backupcfg": return 2;
             case "alerts": return 3;
-            case "profile": case "sshkeys": case "settings": return 4;
+            case "profile": case "sshkeys": case "settings": case "infra": return 4;
             default: return -1;
         }
     }

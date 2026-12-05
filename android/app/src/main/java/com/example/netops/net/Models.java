@@ -193,4 +193,37 @@ public final class Models {
         public Boolean notifyEnabled, darkMode, biometric;
     }
     public static class Device { public String id, deviceName, createdAt, lastUsedAt; }
+
+    // ----- hạ tầng (máy ảo Azure, tự sửa, nâng cấp, tạo server) -----
+    public static class InfraVm { public String size, power, provisioning, location; }
+    public static class InfraPolicy {
+        public boolean autoRestart, autoRebuild, rebuildApproval, autoReinstall;
+        public String scaleMode, maxSize;
+    }
+    public static class InfraAction {
+        public int id, serverId;
+        public String serverName, kind, trigger, status, title, reason, toSize, requestedBy, approvedBy, createdAt, lastLog;
+        public Double durationSeconds;
+        public boolean waiting() { return "AwaitingApproval".equals(status); }
+    }
+    public static class InfraServer {
+        public int id, specs;
+        public String name, host, role, azureVm, gpu, vmError;
+        public boolean managed, self, online, needsGpu;
+        public double cpu, ram, disk;
+        public InfraVm vm;
+        public InfraPolicy policy;
+        public List<String> missing;
+        public InfraAction pending;
+    }
+    public static class InfraAzure { public boolean ready; public String error, auth, resourceGroup, location, selfVm; }
+    public static class InfraStatus { public InfraAzure azure; public boolean telegram; public List<String> sizeLadder; public String gpuSize; }
+    public static class InfraActRequest {
+        public String kind, size, container;
+        public InfraActRequest(String kind, String size) { this.kind = kind; this.size = size; }
+    }
+    public static class InfraCreateRequest {
+        public String name, role, size;
+        public InfraCreateRequest(String name, String role, String size) { this.name = name; this.role = role; this.size = size; }
+    }
 }

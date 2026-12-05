@@ -1,5 +1,8 @@
 package com.example.netops;
 
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.os.Build;
@@ -12,6 +15,8 @@ import android.widget.TextView;
 
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
@@ -87,6 +92,33 @@ public class MainActivity extends AppCompatActivity implements Nav.Listener {
         Store.toaster = this::showToast;
         Nav.get().setListener(this);
         show(Nav.get().current());
+        openFrom(getIntent());
+        askNotificationPermission();
+    }
+
+    /** Bấm vào thông báo khi app đang mở (launchMode singleTop). */
+    @Override protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        openFrom(intent);
+    }
+
+    /** Thông báo mang theo màn cần mở ("alertdetail" + id, "infra", "alerts"). Chưa đăng nhập xong thì để dành. */
+    private void openFrom(Intent i) {
+        if (i == null || i.getStringExtra("open") == null) return;
+        String open = i.getStringExtra("open"), arg = i.getStringExtra("arg");
+        i.removeExtra("open");
+        if (com.example.netops.net.Session.token != null && com.example.netops.net.Session.profile != null) {
+            if ("splash".equals(Nav.get().current().id)) Nav.get().replace("dashboard");   // app mở từ thông báo khi dịch vụ nền đã đăng nhập sẵn
+            Nav.get().go(open, arg);
+        } else { Store.pendingOpen = open; Store.pendingArg = arg; }
+    }
+
+    /** Android 13+: phải xin quyền mới hiện được thông báo cảnh báo. */
+    private void askNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && AlertService.enabled(this)
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7);
     }
 
     @Override public void onNav() { show(Nav.get().current()); }

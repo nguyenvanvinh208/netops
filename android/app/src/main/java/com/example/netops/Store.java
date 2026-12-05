@@ -10,6 +10,8 @@ public final class Store {
     private Store() {}
 
     public static int env = 0;          // 0 Production, 1 Staging, 2 Development
+    /** Màn cần mở sau khi đăng nhập xong (bấm vào thông báo khi app chưa chạy), vd "alertdetail" + id. */
+    public static volatile String pendingOpen, pendingArg;
     public static int dashServer = 0;   // 0 All, 1 Server 1, 2 Server 2
     public static int perfRange = 1;    // 0 1H, 1 24H, 2 7D, 3 30D
     public static int contServer = 0;   // 0 All, 1..n server

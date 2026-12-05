@@ -1,0 +1,457 @@
+package com.example.netops;
+
+import android.graphics.Typeface;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import com.example.netops.net.ApiClient;
+import com.example.netops.net.AuthModels;
+import com.example.netops.net.Models;
+import com.example.netops.net.Session;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Hạ tầng (GET api/Infra/...): trạng thái máy ảo Azure của từng server, đề xuất chờ duyệt (đổi cỡ, GPU, dựng lại),
+ * thao tác (bật / khởi động lại / redeploy / đổi cỡ / dựng lại / cài lại container), tạo & xóa server, lịch sử tự động.
+ * Giao diện dựng bằng code để dùng lại màu / bo góc của app (UI, C).
+ */
+public class InfraFragment extends BaseFragment {
+    private LinearLayout list;
+    private Models.InfraStatus status;
+    private List<Models.InfraServer> servers;
+    private List<Models.InfraAction> actions;
+    private String error;
+
+    @Override protected int layout() { return R.layout.fragment_infra; }
+
+    @Override protected void init() {
+        list = v(R.id.inf_list);
+        tap(R.id.inf_refresh, this::load);
+        v(R.id.inf_add).setVisibility(Session.isAdmin() ? View.VISIBLE : View.GONE);
+        tap(R.id.inf_add, this::openCreate);
+        listen("infra", p -> load());              // thao tác đổi trạng thái -> tải lại
+        render();
+        load();
+        every(15_000, this::load);
+    }
+
+    private void load() {
+        Net.call(this, ApiClient.get().infraStatus(), (Models.InfraStatus s) -> { status = s; render(); }, (c, m) -> { error = m; render(); });
+        Net.call(this, ApiClient.get().infraServers(), (List<Models.InfraServer> l) -> { servers = l; error = null; render(); }, (c, m) -> { error = m; render(); });
+        Net.call(this, ApiClient.get().infraActions(40), (List<Models.InfraAction> l) -> { actions = l; render(); }, (c, m) -> { });
+    }
+
+    // ================================================================== vẽ màn hình
+    private void render() {
+        list.removeAllViews();
+        if (error != null && servers == null) { list.addView(note(error, C.RED)); return; }
+        if (servers == null) { list.addView(note("Đang tải…", C.MUTED)); return; }
+
+        // kết nối Azure
+        if (status != null && status.azure != null) {
+            Models.InfraAzure az = status.azure;
+            list.addView(note(az.ready
+                    ? "Đã kết nối Azure (" + ("ManagedIdentity".equals(az.auth) ? "Managed Identity" : "Service Principal") + ") · " + az.resourceGroup + " · " + az.location
+                    : "Chưa kết nối Azure: " + az.error, az.ready ? C.CYAN : C.AMBER));
+        }
+
+        // đề xuất chờ duyệt
+        List<Models.InfraAction> waiting = new ArrayList<>();
+        if (actions != null) for (Models.InfraAction a : actions) if (a.waiting()) waiting.add(a);
+        if (!waiting.isEmpty()) {
+            LinearLayout c = card(C.AMBER);
+            c.addView(text("Chờ duyệt (" + waiting.size() + ")", 16, C.TEXT, true));
+            for (Models.InfraAction a : waiting) {
+                c.addView(gap(10));
+                c.addView(text(a.title + " · " + a.serverName, 14, C.TEXT, true));
+                c.addView(text(a.reason + " · " + Fmt.ago(a.createdAt) + " trước", 12, C.MUTED, false));
+                if (Session.isAdmin()) {
+                    LinearLayout row = buttons(c);
+                    row.addView(button("Từ chối", C.MUTED, () -> decide(a, false)));
+                    row.addView(button("Duyệt", C.CYAN, () -> decide(a, true)));
+                }
+            }
+            list.addView(c);
+        }
+
+        for (Models.InfraServer s : servers) list.addView(serverCard(s));
+
+        // lịch sử thao tác gần đây
+        if (actions != null && !actions.isEmpty()) {
+            LinearLayout c = card(C.STROKE);
+            c.addView(text("Thao tác gần đây", 16, C.TEXT, true));
+            int n = 0;
+            for (Models.InfraAction a : actions) {
+                if (a.waiting() || n++ >= 8) continue;
+                c.addView(gap(10));
+                LinearLayout r = row();
+                TextView st = text(statusText(a.status), 11, statusColor(a.status), true);
+                UI.pill(st, statusText(a.status), statusColor(a.status));
+                st.setPadding(UI.dp(8), UI.dp(3), UI.dp(8), UI.dp(3));
+                r.addView(st);
+                TextView t = text("  " + a.title + " · " + a.serverName, 13, C.TEXT, false);
+                t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+                t.setMaxLines(1);
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                r.addView(t);
+                r.addView(text(Fmt.ago(a.createdAt), 11, C.DIM, false));
+                c.addView(r);
+                c.addView(text(("auto".equals(a.trigger) ? "Tự động · " : (a.requestedBy + " · ")) + a.reason, 11, C.MUTED, false));
+            }
+            list.addView(c);
+        }
+    }
+
+    private View serverCard(final Models.InfraServer s) {
+        LinearLayout c = card(s.online ? C.STROKE : C.RED);
+        // dòng tên
+        LinearLayout head = row();
+        View dot = new View(act());
+        dot.setBackground(UI.oval(s.online ? C.GREEN : C.RED, 0, 0));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(UI.dp(10), UI.dp(10));
+        dl.rightMargin = UI.dp(10);
+        head.addView(dot, dl);
+        TextView name = text(s.name, 17, C.TEXT, true);
+        name.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        head.addView(name);
+        if (s.vm != null) head.addView(pill(s.vm.size.replace("Standard_", ""), C.VIOLET));
+        c.addView(head);
+
+        String power = s.vm == null ? (s.azureVm == null || s.azureVm.isEmpty() ? "chưa gắn máy ảo Azure" : "không đọc được máy ảo")
+                : powerText(s.vm.power);
+        c.addView(text(roleText(s.role) + " · " + s.host + " · " + power + (s.self ? " · máy chạy API" : "") + (s.managed ? " · NetOps tạo" : ""), 12, C.MUTED, false));
+        c.addView(gap(8));
+        c.addView(text(s.online
+                ? String.format(Locale.US, "CPU %.0f%%  ·  RAM %.0f%%  ·  Disk %.0f%%  ·  GPU: %s", s.cpu, s.ram, s.disk, s.gpu == null || s.gpu.isEmpty() ? "không có" : s.gpu)
+                : "Mất kết nối SSH", 13, s.online ? C.TEXT : C.RED, false));
+        c.addView(text(s.specs + " container được bảo vệ (tự cài lại nếu mất)", 12, C.MUTED, false));
+
+        if (s.vmError != null && s.azureVm != null && !s.azureVm.isEmpty()) { c.addView(gap(8)); c.addView(note(s.vmError, C.AMBER)); }
+        if (s.missing != null && !s.missing.isEmpty()) { c.addView(gap(8)); c.addView(note("Thiếu container: " + join(s.missing), C.AMBER)); }
+        if (s.needsGpu && (s.gpu == null || s.gpu.isEmpty())) { c.addView(gap(8)); c.addView(note("Có container cần GPU nhưng máy không có GPU.", C.AMBER)); }
+        if (s.pending != null) {
+            c.addView(gap(8));
+            c.addView(note((s.pending.waiting() ? "Chờ duyệt: " : "Đang chạy: ") + s.pending.title
+                    + (s.pending.lastLog != null ? "\n" + s.pending.lastLog : ""), C.CYAN));
+        }
+
+        // chính sách (Admin bấm để đổi)
+        if (s.policy != null && s.azureVm != null && !s.azureVm.isEmpty()) {
+            c.addView(gap(10));
+            LinearLayout pol = buttons(c);
+            pol.addView(toggle("Tự bật lại", s.policy.autoRestart, s.self, () -> policy(s, "autoRestart", !s.policy.autoRestart)));
+            pol.addView(toggle("Tự dựng lại", s.policy.autoRebuild, s.self, () -> policy(s, "autoRebuild", !s.policy.autoRebuild)));
+            pol.addView(toggle("Tự cài lại container", s.policy.autoReinstall, false, () -> policy(s, "autoReinstall", !s.policy.autoReinstall)));
+            String mode = s.policy.scaleMode == null ? "Suggest" : s.policy.scaleMode;
+            String next = "Off".equals(mode) ? "Suggest" : "Suggest".equals(mode) ? "Auto" : "Off";
+            pol.addView(toggle("Nâng cấp: " + ("Off".equals(mode) ? "tắt" : "Auto".equals(mode) ? "tự động" : "đề xuất"),
+                    !"Off".equals(mode), false, () -> policy(s, "scaleMode", next)));
+        }
+
+        // thao tác
+        c.addView(gap(10));
+        LinearLayout row = buttons(c);
+        boolean hasVm = s.azureVm != null && !s.azureVm.isEmpty() && s.vm != null;
+        boolean busy = s.pending != null;
+        if (hasVm && !busy) {
+            if (!"running".equals(s.vm.power)) row.addView(button("Bật", C.GREEN, () -> act(s, "start", null)));
+            else row.addView(button("Khởi động lại", C.CYAN, () -> act(s, "restart", null)));
+            if (Session.isAdmin()) {
+                row.addView(button("Redeploy", C.CYAN, () -> act(s, "redeploy", null)));
+                row.addView(button("Đổi cỡ", C.VIOLET, () -> openResize(s)));
+                if (!s.self) row.addView(button("Dựng lại", C.RED, () -> act(s, "rebuild", null)));
+            }
+        }
+        if (!busy && s.missing != null && !s.missing.isEmpty()) row.addView(button("Cài lại " + s.missing.size() + " container", C.AMBER, () -> act(s, "reinstall", null)));
+        if (!busy && s.managed && Session.isAdmin()) row.addView(button("Xóa server", C.RED, () -> deleteServer(s)));
+        if (row.getChildCount() == 0) ((View) row.getParent()).setVisibility(View.GONE);
+        return c;
+    }
+
+    // ================================================================== thao tác
+    private void act(final Models.InfraServer s, final String kind, final String size) {
+        String[] t = confirmText(s, kind, size);
+        ConfirmDialog.generic(act(), t[0], t[1], s.name + (s.vm != null ? " · " + s.vm.size : ""), "server", () ->
+                Net.call(this, ApiClient.get().infraAct(s.id, new Models.InfraActRequest(kind, size)), (AuthModels.Msg m) -> {
+                    Store.say(m != null && m.message != null ? m.message : "Đã gửi");
+                    load();
+                }));
+    }
+
+    private String[] confirmText(Models.InfraServer s, String kind, String size) {
+        switch (kind) {
+            case "start": return new String[]{"Bật " + s.name + "?", "Máy ảo sẽ được bật trên Azure."};
+            case "restart": return new String[]{"Khởi động lại " + s.name + "?", "Mọi container trên máy dừng khoảng 1–3 phút."};
+            case "redeploy": return new String[]{"Chuyển " + s.name + " sang host khác?", "Azure chuyển máy sang máy chủ vật lý khác rồi bật lại (5–15 phút). Dùng khi khởi động lại không giúp được."};
+            case "resize": return new String[]{"Đổi " + s.name + " sang " + size + "?", "Máy sẽ khởi động lại, gián đoạn vài phút."};
+            case "rebuild": return new String[]{"Dựng lại " + s.name + "?", "Xóa máy hỏng, tạo máy mới cùng IP, cài Docker, dựng lại container và khôi phục database từ bản sao lưu mới nhất. Dữ liệu sau lần sao lưu cuối sẽ mất."};
+            case "reinstall": return new String[]{"Cài lại container?", "Dựng lại " + join(s.missing) + " theo công thức đã lưu, giữ volume dữ liệu."};
+            default: return new String[]{kind, ""};
+        }
+    }
+
+    private void decide(final Models.InfraAction a, final boolean ok) {
+        ConfirmDialog.generic(act(), (ok ? "Duyệt: " : "Từ chối: ") + a.title + "?", a.reason, a.serverName, ok ? "check" : "trash", () ->
+                Net.call(this, ok ? ApiClient.get().infraApprove(a.id) : ApiClient.get().infraReject(a.id), (AuthModels.Msg m) -> {
+                    Store.say(m != null && m.message != null ? m.message : "Xong");
+                    load();
+                }));
+    }
+
+    private void policy(final Models.InfraServer s, String key, Object value) {
+        if (!Session.isAdmin()) { Store.say("Chỉ Admin đổi được chính sách"); return; }
+        Map<String, Object> body = new HashMap<>();
+        body.put(key, value);
+        Net.call(this, ApiClient.get().infraPolicy(s.id, body), (AuthModels.Msg m) -> load());
+    }
+
+    private void deleteServer(final Models.InfraServer s) {
+        ConfirmDialog.generic(act(), "Xóa server " + s.name + "?", "Xóa máy ảo, ổ đĩa và card mạng trên Azure. Không thể hoàn tác.", s.host, "trash", () ->
+                Net.call(this, ApiClient.get().infraDelete(s.id), (AuthModels.Msg m) -> {
+                    Store.say(m != null && m.message != null ? m.message : "Đang xóa");
+                    load();
+                }));
+    }
+
+    // ---------------------------------------------------------------- đổi cỡ
+    private void openResize(final Models.InfraServer s) {
+        if (status == null || status.sizeLadder == null) { Store.say("Chưa tải được danh sách cỡ máy"); return; }
+        final List<String> sizes = new ArrayList<>(status.sizeLadder);
+        final int[] sel = {Math.max(0, sizes.indexOf(s.vm.size))};
+        final LinearLayout box = sheet("Đổi cỡ " + s.name, "Cỡ hiện tại: " + s.vm.size);
+        final LinearLayout chips = new LinearLayout(act());
+        chips.setOrientation(LinearLayout.VERTICAL);
+        final Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            chips.removeAllViews();
+            for (int i = 0; i < sizes.size(); i++) {
+                final int idx = i;
+                boolean on = i == sel[0];
+                TextView t = text(sizes.get(i).replace("Standard_", "") + (sizes.get(i).equalsIgnoreCase(s.vm.size) ? "  (hiện tại)" : ""), 14, on ? C.CYAN : C.TEXT, on);
+                t.setPadding(UI.dp(14), UI.dp(12), UI.dp(14), UI.dp(12));
+                t.setBackground(UI.rect(on ? UI.alpha(C.CYAN, 0.14f) : C.FIELD, on ? UI.alpha(C.CYAN, 0.5f) : C.STROKE, 1, 12));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.bottomMargin = UI.dp(8);
+                t.setOnClickListener(x -> { sel[0] = idx; draw[0].run(); });
+                chips.addView(t, lp);
+            }
+        };
+        draw[0].run();
+        box.addView(chips);
+        box.addView(button("Đổi cỡ", C.CYAN, () -> {
+            String size = sizes.get(sel[0]);
+            if (size.equalsIgnoreCase(s.vm.size)) { Store.say("Chọn cỡ khác cỡ hiện tại"); return; }
+            closeSheet();
+            act(s, "resize", size);
+        }));
+    }
+
+    // ---------------------------------------------------------------- tạo server
+    private void openCreate() {
+        if (status == null || status.azure == null || !status.azure.ready) { Store.say("Chưa kết nối Azure"); return; }
+        final LinearLayout box = sheet("Tạo server mới", "Ubuntu + Docker, cùng VNet với Server 1, tự đưa vào giám sát (3–8 phút, có tính phí Azure).");
+        final EditText name = new EditText(act());
+        name.setHint("tên máy ảo, vd netops-worker1");
+        name.setHintTextColor(C.DIM);
+        name.setTextColor(C.TEXT);
+        name.setTextSize(15);
+        name.setSingleLine(true);
+        name.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        name.setPadding(UI.dp(14), UI.dp(12), UI.dp(14), UI.dp(12));
+        name.setBackground(UI.rect(C.FIELD, C.STROKE, 1, 12));
+        box.addView(name);
+        box.addView(gap(12));
+
+        final String[] roles = {"Docker", "Web", "Database"};
+        final String[] roleNames = {"Docker trống", "Web (Nginx)", "Database (PostgreSQL)"};
+        final int[] role = {0}, size = {0};
+        final List<String> sizes = new ArrayList<>(status.sizeLadder);
+        box.addView(text("Vai trò", 12, C.MUTED, false));
+        final LinearLayout roleRow = new LinearLayout(act());
+        box.addView(roleRow);
+        redrawChips(roleRow, roleNames, role);
+        box.addView(gap(12));
+        box.addView(text("Cỡ máy", 12, C.MUTED, false));
+        final String[] sizeNames = new String[sizes.size()];
+        for (int i = 0; i < sizes.size(); i++) sizeNames[i] = sizes.get(i).replace("Standard_", "");
+        HorizontalScrollView hs = new HorizontalScrollView(act());
+        hs.setHorizontalScrollBarEnabled(false);
+        final LinearLayout sizeRow = new LinearLayout(act());
+        hs.addView(sizeRow);
+        box.addView(hs);
+        redrawChips(sizeRow, sizeNames, size);
+        box.addView(gap(14));
+        box.addView(button("Tạo server", C.CYAN, () -> {
+            String n = name.getText().toString().trim().toLowerCase(Locale.US);
+            if (!n.matches("^[a-z][a-z0-9-]{2,40}$")) { Store.say("Tên 3–41 ký tự: chữ thường, số, dấu gạch ngang"); return; }
+            closeSheet();
+            Net.call(this, ApiClient.get().infraCreate(new Models.InfraCreateRequest(n, roles[role[0]], sizes.get(size[0]))), (AuthModels.Msg m) -> {
+                Store.say(m != null && m.message != null ? m.message : "Đang tạo server");
+                load();
+            });
+        }));
+    }
+
+    private void redrawChips(final LinearLayout row, final String[] names, final int[] sel) {
+        UI.chips(row, names, sel[0], false, i -> { sel[0] = i; redrawChips(row, names, sel); });
+    }
+
+    // ================================================================== khối giao diện nhỏ
+    private View sheetRoot;
+
+    /** Lớp phủ đáy màn hình (giống bảng chọn avatar); trả về vùng nội dung. */
+    private LinearLayout sheet(String title, String sub) {
+        closeSheet();
+        final FrameLayout host = act().overlayHost();
+        FrameLayout dim = new FrameLayout(act());
+        dim.setBackgroundColor(UI.alpha(C.BG, 0.75f));
+        dim.setOnClickListener(x -> closeSheet());
+        LinearLayout box = new LinearLayout(act());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClickable(true);
+        box.setPadding(UI.dp(20), UI.dp(20), UI.dp(20), UI.dp(28) + act().bottomInset());
+        box.setBackground(UI.rect(C.CARD, C.STROKE, 1, 24));
+        box.addView(text(title, 18, C.TEXT, true));
+        if (sub != null) { box.addView(gap(4)); box.addView(text(sub, 12, C.MUTED, false)); }
+        box.addView(gap(14));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM);
+        dim.addView(box, lp);
+        host.addView(dim, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        sheetRoot = dim;
+        return box;
+    }
+
+    private void closeSheet() {
+        if (sheetRoot != null && sheetRoot.getParent() != null) ((ViewGroup) sheetRoot.getParent()).removeView(sheetRoot);
+        sheetRoot = null;
+    }
+
+    @Override public void onDestroyView() { closeSheet(); super.onDestroyView(); }
+
+    private LinearLayout card(int stroke) {
+        LinearLayout c = new LinearLayout(act());
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(UI.dp(16), UI.dp(16), UI.dp(16), UI.dp(16));
+        c.setBackground(UI.rect(C.CARD, stroke == C.STROKE ? C.STROKE : UI.alpha(stroke, 0.5f), 1, 20));
+        return c;
+    }
+
+    private LinearLayout row() {
+        LinearLayout r = new LinearLayout(act());
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        return r;
+    }
+
+    /** Hàng nút cuộn ngang (màn hẹp không đủ chỗ). */
+    private LinearLayout buttons(LinearLayout parent) {
+        HorizontalScrollView hs = new HorizontalScrollView(act());
+        hs.setHorizontalScrollBarEnabled(false);
+        LinearLayout r = row();
+        hs.addView(r);
+        parent.addView(hs);
+        return r;
+    }
+
+    private TextView text(String s, float sp, int color, boolean bold) {
+        TextView t = new TextView(act());
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setTypeface(Typeface.create(bold ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
+        t.setLineSpacing(0, 1.15f);
+        return t;
+    }
+
+    private TextView note(String s, int color) {
+        TextView t = text(s, 12.5f, color, false);
+        t.setPadding(UI.dp(12), UI.dp(10), UI.dp(12), UI.dp(10));
+        t.setBackground(UI.rect(UI.alpha(color, 0.12f), UI.alpha(color, 0.35f), 1, 12));
+        return t;
+    }
+
+    private TextView pill(String s, int color) {
+        TextView t = text(s, 11, color, true);
+        UI.pill(t, s, color);
+        t.setPadding(UI.dp(10), UI.dp(4), UI.dp(10), UI.dp(4));
+        return t;
+    }
+
+    private TextView button(String label, int color, Runnable onTap) {
+        TextView b = text(label, 13, color, true);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(UI.dp(14), UI.dp(9), UI.dp(14), UI.dp(9));
+        b.setBackground(UI.rect(UI.alpha(color, 0.14f), UI.alpha(color, 0.45f), 1, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = UI.dp(8);
+        lp.topMargin = UI.dp(6);
+        b.setLayoutParams(lp);
+        b.setOnClickListener(x -> onTap.run());
+        return b;
+    }
+
+    private TextView toggle(String label, boolean on, boolean disabled, Runnable onTap) {
+        TextView b = button((on ? "● " : "○ ") + label, disabled ? C.DIM : on ? C.GREEN : C.MUTED, onTap);
+        if (disabled) b.setOnClickListener(x -> Store.say("Máy chạy API do watchdog trên Server 3 tự sửa"));
+        return b;
+    }
+
+    private View gap(int dp) {
+        View g = new View(act());
+        g.setLayoutParams(new LinearLayout.LayoutParams(1, UI.dp(dp)));
+        return g;
+    }
+
+    private static String join(List<String> l) {
+        if (l == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String x : l) { if (sb.length() > 0) sb.append(", "); sb.append(x); }
+        return sb.toString();
+    }
+
+    private static String powerText(String p) {
+        if (p == null) return "không rõ";
+        switch (p) {
+            case "running": return "đang chạy";
+            case "deallocated": return "đã tắt hẳn";
+            case "stopped": return "đã dừng";
+            case "starting": return "đang bật";
+            case "stopping": case "deallocating": return "đang tắt";
+            default: return p;
+        }
+    }
+
+    private static String roleText(String r) {
+        if ("Database".equals(r)) return "Cơ sở dữ liệu";
+        if ("Web".equals(r)) return "Web server";
+        if ("Docker".equals(r)) return "Docker";
+        return "Ứng dụng";
+    }
+
+    private static String statusText(String s) {
+        if ("Success".equals(s)) return "Xong";
+        if ("Failed".equals(s)) return "Lỗi";
+        if ("Running".equals(s)) return "Đang chạy";
+        if ("Rejected".equals(s)) return "Từ chối";
+        return "Chờ duyệt";
+    }
+
+    private static int statusColor(String s) {
+        if ("Success".equals(s)) return C.GREEN;
+        if ("Failed".equals(s)) return C.RED;
+        if ("Running".equals(s)) return C.CYAN;
+        return C.AMBER;
+    }
+}
