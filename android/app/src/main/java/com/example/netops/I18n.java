@@ -90,7 +90,7 @@ public final class I18n {
             {"Auto-Healing thresholds", "Ngưỡng Auto-Healing"},
             {"Automatic recovery log", "Nhật ký tự phục hồi"},
             {"Back to login", "Quay lại đăng nhập"},
-            {"Base images", "Base image"},
+            {"Base images", "Danh sách image"},
             {"CANCEL", "HỦY"},
             {"CONFIRM", "XÁC NHẬN"},
             {"CONFIRM PASSWORD", "XÁC NHẬN MẬT KHẨU"},

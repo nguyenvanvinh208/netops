@@ -108,7 +108,7 @@ public class NewDeploymentFragment extends BaseFragment {
         if (r.items != null) serverImgs.addAll(r.items);
     }
 
-    private static boolean isSystemImage(String repo) {
+    static boolean isSystemImage(String repo) {
         String r = repo == null ? "" : repo.toLowerCase(Locale.US);
         return r.contains("netops") || r.endsWith("caddy") || r.endsWith("postgres") || r.contains("mssql");
     }

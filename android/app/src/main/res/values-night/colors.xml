@@ -24,4 +24,5 @@
     <color name="white">#FFFFFFFF</color>
     <color name="on_red">#FF2A0610</color>
     <color name="home_bar">#59FFFFFF</color>
+    <color name="bg_half">#800A0F1F</color>
 </resources>
