@@ -1,0 +1,43 @@
+# Nginx trong container (sau Caddy). Caddy lo HTTPS; ở đây chỉ HTTP nội bộ cổng 80.
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    server_tokens off;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    # cho Docker healthcheck
+    location = /healthz { access_log off; return 200 "ok\n"; }
+
+    # file JS/CSS có mã băm trong tên -> cache 1 năm
+    location ^~ /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        try_files $uri =404;
+    }
+
+    location = /config.js     { add_header Cache-Control "no-store" always; add_header X-Content-Type-Options "nosniff" always; }
+    location = /theme-init.js { add_header Cache-Control "no-cache" always; add_header X-Content-Type-Options "nosniff" always; }
+
+    # trạng thái do watchdog (systemd trên máy) ghi mỗi phút; thư mục được gắn chỉ-đọc vào container
+    location = /status.json {
+        alias /run/netops-status/status.json;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+
+    # SPA: mọi đường dẫn khác trả về index.html (kèm header bảo mật)
+    location / {
+        try_files $uri $uri/ /index.html;
+        add_header Cache-Control "no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${NETOPS_API}; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'" always;
+    }
+}

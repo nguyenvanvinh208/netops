@@ -20,7 +20,9 @@ namespace NetOps.Api.Services
         public string AdminUser { get; set; } = "azureuser";
 
         // ---- cỡ máy: thang nâng cấp (từ nhỏ đến lớn) và máy GPU
-        public string[] SizeLadder { get; set; } = { "Standard_B1s", "Standard_B1ms", "Standard_B2s", "Standard_B2ms", "Standard_B4ms" };
+        // Dòng B-series v2 (AMD), cùng dòng với máy đang dùng: B2ats 2 vCPU/1 GB → B2als 2/4 → B2as 2/8 → B4als 4/8 → B4as 4/16.
+        // Đổi trong cùng một dòng thường làm được tại chỗ (chỉ khởi động lại), không phải tắt hẳn máy.
+        public string[] SizeLadder { get; set; } = { "Standard_B2ats_v2", "Standard_B2als_v2", "Standard_B2as_v2", "Standard_B4als_v2", "Standard_B4as_v2" };
         public string GpuSize { get; set; } = "Standard_NC4as_T4_v3";
 
         // ---- image cho máy mới (máy dựng lại thì dùng lại image của máy cũ)
@@ -59,7 +61,7 @@ namespace NetOps.Api.Services
         public bool AutoRebuild { get; set; } = false;      // vẫn chết -> dựng lại máy (mặc định tắt)
         public bool RebuildApproval { get; set; } = true;   // dựng lại phải được Admin duyệt
         public string ScaleMode { get; set; } = "Suggest";  // Off | Suggest (chờ duyệt) | Auto
-        public string MaxSize { get; set; } = "Standard_B2ms";
+        public string MaxSize { get; set; } = "Standard_B4als_v2";
         public bool AutoReinstall { get; set; } = true;     // container bị xóa mất -> tự cài lại
         public DateTime UpdatedAt { get; set; }
         public string? UpdatedBy { get; set; }

@@ -1,0 +1,7 @@
+node_modules
+dist
+watchdog
+nginx
+docker-compose.web.yml
+deploy-web*.sh
+.git

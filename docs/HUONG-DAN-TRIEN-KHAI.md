@@ -182,6 +182,19 @@ Chạy thử trên máy: `cd web-admin && npm install && npm run dev` (sửa `pu
 
 Cập nhật sau này: push code → trên Server 3 chạy lại lệnh ở bước 2.
 
+### Web Admin chạy trong container (cách hiện tại)
+`deploy-web.sh` chạy Web Admin bằng Docker, giống cách Server 1 chạy API:
+```
+Server 3:  caddy (HTTPS tự động, cổng 80/443)  ──►  web (Nginx + bản build React)
+           watchdog (systemd, NGOÀI Docker – vẫn sống khi Docker hỏng) ──ghi──► /var/www/netops-admin/status.json ──(gắn chỉ-đọc)──► web
+```
+- Image build 2 bước (`web-admin/Dockerfile`): Node build React → chỉ chép trang tĩnh vào `nginx:alpine`. Máy không cần cài Node.
+- Địa chỉ API truyền bằng biến `NETOPS_API` lúc chạy (container tự ghi `config.js` và CSP), không phải build lại.
+- Lần đầu script tự cài Docker, tắt Nginx/certbot cài thẳng trên máy để nhường cổng 80/443; Caddy tự xin chứng chỉ mới.
+- Vì là container, NetOps giám sát được Web Admin như mọi ứng dụng khác: tự phục hồi khi chết, tự cài lại khi bị xóa, xem log trên app.
+- Lệnh hữu ích: `sudo docker compose -p netops-web -f web-admin/docker-compose.web.yml ps` · `sudo docker logs netops-web-caddy-1 --tail 50`.
+- Muốn quay về cách cài thẳng lên máy: `sudo docker compose -p netops-web -f web-admin/docker-compose.web.yml down` rồi `bash web-admin/deploy-web-host.sh <domain>`.
+
 ## 10. Watchdog – Server 3 canh chừng Server 1
 
 **Vấn đề:** mọi giám sát chạy trong API trên Server 1. Nếu Server 1 sập thì không còn ai báo động.
@@ -229,7 +242,7 @@ Lệnh hữu ích: `journalctl -u netops-watchdog -f` (xem log) · `systemctl li
 | Máy ảo mất SSH (Server 2, Server 3, máy NetOps tạo) | Gọi Azure **Start** (nếu đang tắt) / **Restart** → vẫn chết thì **Redeploy** (chuyển host vật lý) → vẫn chết và có bật "Tự dựng lại" thì **Dựng lại** (chờ Admin duyệt) | 3 → +8 → +20 phút |
 | Dựng lại máy | Giữ card mạng (giữ IP riêng) → xóa máy hỏng (giữ ổ OS cũ để điều tra) → tạo máy mới cùng tên/cỡ/image/SSH key, cloud-init cài Docker → dựng lại mọi container → khôi phục database từ **bản mới nhất trên Azure Blob** (đọc thẳng Blob vì DB NetOps nằm trên chính Server 2) | 10–20 phút |
 | Server 1 (máy chạy API) chết | Watchdog trên Server 3: báo Telegram → `docker compose up -d` qua SSH (tùy chọn) → Azure Start/Restart → Redeploy | 3 → 4 → +12 phút |
-| CPU P95 ≥ 85% hoặc RAM ≥ 90% trong 15 phút | Đề xuất (hoặc tự) đổi lên cỡ kế tiếp trong thang `B1s → B1ms → B2s → B2ms → B4ms`, có trần, nghỉ 60 phút giữa 2 lần | kiểm tra mỗi 5 phút |
+| CPU P95 ≥ 85% hoặc RAM ≥ 90% trong 15 phút | Đề xuất (hoặc tự) đổi lên cỡ kế tiếp trong thang `B2ats_v2 → B2als_v2 → B2as_v2 → B4als_v2 → B4as_v2` (cùng dòng B-series v2 với máy đang dùng, đổi được tại chỗ), có trần, nghỉ 60 phút giữa 2 lần | kiểm tra mỗi 5 phút |
 | Container cần GPU (`--gpus`) mà máy không có | Đề xuất chuyển sang máy GPU `Standard_NC4as_T4_v3` + cài driver NVIDIA (VM extension) + NVIDIA Container Toolkit. **Luôn chờ duyệt** vì tốn tiền; GPU là phần cứng nên không "cắm thêm" được, phải đổi dòng máy | — |
 | Admin cần thêm server | App / Web Admin → Hạ tầng → Tạo server: tạo máy ảo Ubuntu trong cùng VNet, cài Docker, gắn SSH key NetOps, tự đưa vào giám sát | 3–8 phút |
 
@@ -287,7 +300,7 @@ Trên Server 3: `sudo nano /etc/netops-watchdog.env` → thêm `AZURE_VM=netops-
 2. **Máy ảo chết**: Azure Portal → Server 2 → **Stop** → ~3 phút sau NetOps tự **Start**, Telegram báo từng bước, Web Admin → Hạ tầng → Lịch sử có nhật ký.
 3. **Quá tải**: Server 2 → `for i in 1 2; do docker run -d --rm --name burn$i alpine sh -c 'while :; do :; done'; done` → ~15 phút sau có đề xuất đổi cỡ (chờ duyệt) trên app → Từ chối, rồi `docker rm -f burn1 burn2`.
 4. **Thiếu GPU**: Server 2 → `docker create --name ml-worker --gpus all ubuntu sleep infinity` → sau lần chụp công thức có đề xuất "Chuyển sang máy GPU" (bấm Từ chối nếu không có quota), sau đó `docker rm ml-worker` trên app.
-5. **Tạo server**: app → Profile → Hạ tầng → `+` → `netops-worker1`, Docker trống, B1s → 3–8 phút sau server mới xuất hiện trong Tổng quan. Xóa lại khi xong để không tốn tiền.
+5. **Tạo server**: app → Profile → Hạ tầng → `+` → `netops-worker1`, Docker trống, B2ats_v2 → 3–8 phút sau server mới xuất hiện trong Tổng quan. Xóa lại khi xong để không tốn tiền.
 6. **Dựng lại** (chỉ khi đã có bản sao lưu trên Blob): Hạ tầng → Server 2 → Dựng lại → gõ tên xác nhận → theo dõi nhật ký 7 bước.
 7. **Server 1 chết**: Portal → Server 1 → Stop → watchdog báo Telegram và tự Start (~4–5 phút).
 8. **Cảnh báo khi tắt app**: vuốt tắt app → làm kịch bản 1 hoặc 2 → thông báo hiện trên điện thoại.

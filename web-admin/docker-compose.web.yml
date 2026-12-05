@@ -1,0 +1,35 @@
+# Server 3 (web server): Web Admin trong container.
+#   web   : Nginx phục vụ bản build React
+#   caddy : HTTPS tự động, chuyển tiếp vào web
+# Chạy: WEB_DOMAIN=... NETOPS_API=... docker compose -p netops-web -f web-admin/docker-compose.web.yml up -d --build
+# (deploy-web.sh làm sẵn việc này). Watchdog KHÔNG nằm ở đây: nó chạy bằng systemd để vẫn sống khi Docker hỏng.
+services:
+  web:
+    build: .
+    image: netops-web-admin:latest
+    restart: unless-stopped
+    environment:
+      NETOPS_API: ${NETOPS_API:-https://netops-api.koreacentral.cloudapp.azure.com}
+    volumes:
+      - /var/www/netops-admin:/run/netops-status:ro    # status.json do watchdog ghi
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:?Thiếu WEB_DOMAIN}
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
