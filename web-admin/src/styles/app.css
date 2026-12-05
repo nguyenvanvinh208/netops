@@ -184,7 +184,7 @@ select.input {
 .alert-inline.info { background: var(--brand-soft); color: var(--brand); }
 @media (max-width: 860px) { .login { grid-template-columns: 1fr; } .login-art { display: none; } }
 
-.logo-mark { display: block; flex: none; border-radius: 8px; }
+.logo-mark { display: block; flex: none; }
 
 /* ---------------------------------------------------------- khung ứng dụng */
 .shell { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
