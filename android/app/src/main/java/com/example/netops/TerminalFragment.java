@@ -121,9 +121,10 @@ public class TerminalFragment extends BaseFragment {
         int col = u.contains("ERROR") || u.contains("FATAL") || u.contains("EXCEPTION") || u.contains("FAIL") ? C.RED
                 : u.contains("WARN") ? C.AMBER : C.TEXT;
         // bỏ phần thời gian dài của docker (2026-12-03T07:05:02.123456789Z) cho gọn
-        if (l.length() > 31 && l.charAt(4) == '-' && l.charAt(10) == 'T') {
+        if (l.length() >= 20 && l.charAt(4) == '-' && l.charAt(10) == 'T') {
             int sp = l.indexOf(' ');
             if (sp > 0) l = "[" + Fmt.time(l.substring(0, sp)) + "] " + l.substring(sp + 1);
+            else l = "";            // dòng trống của chương trình (docker chỉ gửi mỗi mốc thời gian) -> in dòng trống
         }
         add(l, col);
     }
