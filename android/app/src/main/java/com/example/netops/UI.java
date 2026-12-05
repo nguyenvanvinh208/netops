@@ -193,8 +193,9 @@ public final class UI {
     }
 
     // ---------- avatar (view_avatar / item_avatar_opt)
+    // màu avatar cố định (giống nhau ở chế độ sáng và tối)
     private static final int[][] AV = {
-            {C.CYAN, C.BLUE}, {0xFFA673FF, 0xFFFA4F6E}, {0xFFFABF24, 0xFFFA734D}, {0xFF33D499, C.CYAN}};
+            {0xFF22D3EE, 0xFF4C8DFF}, {0xFFA673FF, 0xFFFA4F6E}, {0xFFFABF24, 0xFFFA734D}, {0xFF33D499, 0xFF22D3EE}};
     private static final String[] AV_ICON = {null, "shield", "server", "zap"};
 
     /** circle: FrameLayout 64dp gom [TextView chu M, ImageView icon]. */

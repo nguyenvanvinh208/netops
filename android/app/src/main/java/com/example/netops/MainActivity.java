@@ -35,7 +35,9 @@ public class MainActivity extends AppCompatActivity implements Nav.Listener {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        Theme.applySaved(this);          // sáng / tối – phải trước super.onCreate
         super.onCreate(savedInstanceState);
+        C.load(this);                    // bảng màu Java theo chế độ hiện tại
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         // Ve tran ca vung tai tho / camera khi xoay ngang (canh dai cua man hinh)
         if (Build.VERSION.SDK_INT >= 30) {
@@ -53,8 +55,8 @@ public class MainActivity extends AppCompatActivity implements Nav.Listener {
 
         View rootView = findViewById(R.id.root);
         WindowInsetsControllerCompat ctl = WindowCompat.getInsetsController(getWindow(), rootView);
-        ctl.setAppearanceLightStatusBars(false);
-        ctl.setAppearanceLightNavigationBars(false);
+        ctl.setAppearanceLightStatusBars(!Store.darkMode);       // icon thanh trạng thái tối khi nền sáng
+        ctl.setAppearanceLightNavigationBars(!Store.darkMode);
 
         container = findViewById(R.id.fragment_container);
         overlayHost = findViewById(R.id.overlay_host);

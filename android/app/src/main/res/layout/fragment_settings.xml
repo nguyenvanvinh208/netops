@@ -242,59 +242,6 @@
                             android:layout_width="20dp"
                             android:layout_height="20dp"
                             android:layout_gravity="center"
-                            android:src="@drawable/ic_moon"
-                            android:tint="@color/blue" />
-                    </FrameLayout>
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:divider="@drawable/gap_3"
-                        android:showDividers="middle"
-                        android:orientation="vertical">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            style="@style/T.Semi"
-                            android:textSize="14sp"
-                            android:textColor="@color/text"
-                            android:text="Dark Mode override" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            style="@style/T.Reg"
-                            android:textSize="11sp"
-                            android:textColor="@color/muted"
-                            android:text="Always use the dark theme" />
-                    </LinearLayout>
-                    <com.example.netops.NetToggle android:id="@+id/st_dark"
-                        android:layout_width="48dp"
-                        android:layout_height="28dp"
-                        app:toggleOn="true" />
-                </LinearLayout>
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:padding="16dp"
-                android:background="@drawable/bg_f_card_s_stroke_w1_r20"
-                android:divider="@drawable/gap_12"
-                android:showDividers="middle"
-                android:orientation="vertical">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:divider="@drawable/gap_12"
-                    android:showDividers="middle"
-                    android:orientation="horizontal">
-                    <FrameLayout android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:background="@drawable/bg_f_bluea14_r14">
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_gravity="center"
                             android:src="@drawable/ic_gauge"
                             android:tint="@color/blue" />
                     </FrameLayout>
@@ -328,59 +275,6 @@
                     android:divider="@drawable/gap_8"
                     android:showDividers="middle"
                     android:orientation="horizontal" />
-            </LinearLayout>
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:padding="16dp"
-                android:background="@drawable/bg_f_card_s_stroke_w1_r20"
-                android:divider="@drawable/gap_12"
-                android:showDividers="middle"
-                android:orientation="vertical">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:divider="@drawable/gap_12"
-                    android:showDividers="middle"
-                    android:orientation="horizontal">
-                    <FrameLayout android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:background="@drawable/bg_f_greena14_r14">
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_gravity="center"
-                            android:src="@drawable/ic_face"
-                            android:tint="@color/green" />
-                    </FrameLayout>
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:divider="@drawable/gap_3"
-                        android:showDividers="middle"
-                        android:orientation="vertical">
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            style="@style/T.Semi"
-                            android:textSize="14sp"
-                            android:textColor="@color/text"
-                            android:text="Face ID" />
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            style="@style/T.Reg"
-                            android:textSize="11sp"
-                            android:textColor="@color/muted"
-                            android:text="Biometric authentication" />
-                    </LinearLayout>
-                    <com.example.netops.NetToggle android:id="@+id/st_face"
-                        android:layout_width="48dp"
-                        android:layout_height="28dp"
-                        app:toggleOn="true" />
-                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

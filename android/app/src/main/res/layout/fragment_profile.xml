@@ -263,6 +263,59 @@
                     android:layout_height="1dp"
                     android:background="@color/stroke" />
                 <LinearLayout
+                    android:id="@+id/pf_theme"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="6dp"
+                    android:gravity="center_vertical"
+                    android:divider="@drawable/gap_12"
+                    android:showDividers="middle"
+                    android:orientation="horizontal">
+                    <FrameLayout android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_f_violeta14_r14">
+                        <ImageView
+                            android:id="@+id/pf_theme_icon"
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_moon"
+                            android:tint="@color/violet" />
+                    </FrameLayout>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:divider="@drawable/gap_3"
+                        android:showDividers="middle"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            style="@style/T.Semi"
+                            android:textSize="14sp"
+                            android:textColor="@color/text"
+                            android:text="Chế độ tối" />
+                        <TextView
+                            android:id="@+id/pf_theme_sub"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            style="@style/T.Reg"
+                            android:textSize="11sp"
+                            android:textColor="@color/muted"
+                            android:text="Đang dùng giao diện tối" />
+                    </LinearLayout>
+                    <com.example.netops.NetToggle android:id="@+id/pf_dark"
+                        android:layout_width="48dp"
+                        android:layout_height="28dp"
+                        app:toggleOn="true" />
+                </LinearLayout>
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/stroke" />
+                <LinearLayout
                     android:id="@+id/pf_link_set"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

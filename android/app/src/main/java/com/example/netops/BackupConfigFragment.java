@@ -21,7 +21,7 @@ public class BackupConfigFragment extends DbBaseFragment {
             {"Local disk", "~/netops-backups on DB server · fastest restore", "hdd"},
             {"Azure Blob", "Hot tier · geo-redundant", "cloud"},
             {"Azure Cool tier", "Cheaper storage · long retention", "snow"}};
-    private static final int[] OPT_COL = {C.CYAN, C.BLUE, C.VIOLET};
+    private final int[] OPT_COL = {C.CYAN, C.BLUE, C.VIOLET};   // không static: đọc màu theo chế độ sáng/tối hiện tại
 
     private Models.Schedule sched;          // bản đang sửa (copy từ server)
     private String schedKey;

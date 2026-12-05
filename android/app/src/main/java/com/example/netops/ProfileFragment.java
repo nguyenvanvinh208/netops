@@ -29,10 +29,24 @@ public class ProfileFragment extends BaseFragment {
         // Viewer không xem được hạ tầng (API chỉ cho Admin / Operator)
         v(R.id.pf_link_infra).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
         v(R.id.pf_link_infra_div).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
+        themeRow();
         tap(R.id.pf_logout, () -> { Session.logout(); nav().replace("login"); });
         if (Session.profile != null) bind(Session.profile);
         Net.call(this, ApiClient.get().me(), (Models.Profile p) -> { if (p != null) { Session.profile = p; bind(p); } });
         Net.call(this, ApiClient.get().devices(), (List<Models.Device> list) -> devices(list));
+    }
+
+    /** Công tắc sáng / tối. Đổi xong AppCompat dựng lại màn hình với bảng màu mới (vẫn ở trang Hồ sơ). */
+    private void themeRow() {
+        NetToggle t = v(R.id.pf_dark);
+        t.setChecked(Store.darkMode);
+        ((TextView) v(R.id.pf_theme_sub)).setText(Store.darkMode ? "Đang dùng giao diện tối" : "Đang dùng giao diện sáng");
+        t.setOnChange(dark -> {
+            Store.darkMode = dark;
+            SettingsFragment.saveToServer(this);                  // ghi kèm cài đặt tài khoản (không bắt buộc)
+            t.postDelayed(() -> Theme.set(requireContext().getApplicationContext(), dark), 180);   // đợi nút trượt xong
+        });
+        tap(R.id.pf_theme, () -> t.performClick());
     }
 
     private void bind(Models.Profile p) {

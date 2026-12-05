@@ -1,25 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Bảng màu CHẾ ĐỘ SÁNG. Bản tối nằm ở values-night/colors.xml (cùng tên màu).
+     Màu nhấn được đậm hơn bản tối để đủ tương phản khi làm chữ trên nền trắng. -->
 <resources>
-    <color name="bg">#FF0A0F1F</color>
-    <color name="card">#FF121A30</color>
-    <color name="field">#FF1A2444</color>
-    <color name="nav">#FF0C1326</color>
-    <color name="stroke">#FF27335C</color>
-    <color name="text">#FFEAF0FF</color>
-    <color name="muted">#FF8B98BD</color>
-    <color name="dim">#FF5C6891</color>
-    <color name="cyan">#FF22D3EE</color>
-    <color name="blue">#FF4C8DFF</color>
-    <color name="violet">#FF8B7CFF</color>
-    <color name="green">#FF34D399</color>
-    <color name="red">#FFFB4F6D</color>
-    <color name="amber">#FFFBBF24</color>
+    <color name="bg">#FFF3F6FB</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="field">#FFEDF1F8</color>
+    <color name="nav">#FFFFFFFF</color>
+    <color name="stroke">#FFDCE3EF</color>
+    <color name="text">#FF0B1220</color>
+    <color name="muted">#FF56627F</color>
+    <color name="dim">#FF8792AE</color>
+    <color name="cyan">#FF0891B2</color>
+    <color name="blue">#FF2563EB</color>
+    <color name="violet">#FF7C3AED</color>
+    <color name="green">#FF059669</color>
+    <color name="red">#FFE11D48</color>
+    <color name="amber">#FFD97706</color>
     <color name="on_cyan">#FF04122A</color>
     <color name="black">#FF05080F</color>
-    <color name="panel">#FF070B18</color>
-    <color name="pink">#FFFA5C8C</color>
+    <color name="panel">#FFE8EDF5</color>
+    <color name="pink">#FFDB2777</color>
     <color name="ink">#FF0A0F1F</color>
-    <color name="amber2">#FFFABF33</color>
+    <color name="amber2">#FFD97706</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="on_red">#FF2A0610</color>
+    <color name="on_red">#FFFFFFFF</color>
+    <color name="home_bar">#4D0B1220</color>
 </resources>

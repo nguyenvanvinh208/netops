@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Nen toi co dinh (khong dung DayNight) de giong Figma -->
-    <style name="Theme.Netops" parent="Theme.AppCompat.NoActionBar">
+    <!-- DayNight: values/ = chế độ sáng, values-night/ = chế độ tối.
+         Chọn sáng/tối trong app (Hồ sơ → Giao diện), lưu ở Theme.java -->
+    <style name="Theme.Netops" parent="Theme.AppCompat.DayNight.NoActionBar">
         <item name="colorPrimary">@color/cyan</item>
         <item name="colorPrimaryDark">@color/bg</item>
         <item name="colorAccent">@color/cyan</item>
