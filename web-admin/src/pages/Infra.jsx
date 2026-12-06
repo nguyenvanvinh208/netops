@@ -251,7 +251,7 @@ function ServerCard({ s, status, onChanged, onLog }) {
             <label><Switch checked={p.autoReinstall} onChange={v => save({ autoReinstall: v })} label="Tự cài lại container" />
               <span><b>Tự cài lại container bị mất</b><small>Theo công thức đã lưu, giữ volume dữ liệu</small></span></label>
             <div className="scale">
-              <span><b>Nâng cấp khi quá tải</b><small>CPU P95 ≥ {status?.rules?.scaleCpuP95 ?? 85}% hoặc RAM ≥ {status?.rules?.scaleRamAvg ?? 90}% trong {status?.rules?.scaleWindowMinutes ?? 15} phút</small></span>
+              <span><b>Nâng cấp khi quá tải</b><small>CPU ≥ {status?.rules?.scaleCpuP95 ?? 85}% trong ≥ 80% của {status?.rules?.scaleWindowMinutes ?? 15} phút, hoặc RAM TB ≥ {status?.rules?.scaleRamAvg ?? 90}%</small></span>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Seg label="Chế độ nâng cấp" value={p.scaleMode} onChange={v => save({ scaleMode: v })} options={[['Off', 'Tắt'], ['Suggest', 'Đề xuất'], ['Auto', 'Tự động']]} />
                 <select className="input table-select" value={p.maxSize} onChange={e => save({ maxSize: e.target.value })} aria-label="Cỡ tối đa" disabled={p.scaleMode === 'Off'}>

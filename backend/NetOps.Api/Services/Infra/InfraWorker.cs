@@ -180,15 +180,16 @@ namespace NetOps.Api.Services
             {
                 var p = _store.Policy(e.Id);
                 if (p.ScaleMode == "Off" || e.AzureVm == "" || _store.Pending(e.Id) != null) continue;
-                var last = _store.LastDone(e.Id, "resize");
+                var last = _store.LastFinished(e.Id, "resize");   // thất bại (vd hết hạn mức CPU) cũng phải nghỉ, không thử lại mỗi 5 phút
                 if (last?.FinishedAt != null && DateTime.UtcNow - last.FinishedAt.Value < TimeSpan.FromMinutes(_o.ScaleCooldownMinutes)) continue;
 
                 var rows = await db.MetricSamples.Where(m => m.ServerId == e.Id && m.At >= since).Select(m => new { m.Cpu, m.Ram }).ToListAsync();
                 if (rows.Count < Math.Max(5, _o.ScaleWindowMinutes * 2 / 3)) continue;     // chưa đủ mẫu để kết luận
-                var cpu = rows.Select(r => r.Cpu).OrderBy(x => x).ToList();
-                var p95 = cpu[(int)Math.Floor(0.95 * (cpu.Count - 1))];
+                // Quá tải KÉO DÀI: CPU ≥ ngưỡng trong ít nhất 80% số mẫu của cửa sổ (vd ≥ 12/15 phút).
+                // (Bản cũ dùng P95: chỉ cần ~1 phút cao trong 15 phút là đủ -> một đợt tải ngắn cũng bị nâng cấp nhầm.)
+                double hotShare = rows.Count(r => r.Cpu >= _o.ScaleCpuP95) / (double)rows.Count;
                 var ramAvg = rows.Average(r => r.Ram);
-                if (p95 < _o.ScaleCpuP95 && ramAvg < _o.ScaleRamAvg) continue;
+                if (hotShare < 0.8 && ramAvg < _o.ScaleRamAvg) continue;
 
                 var (vm, _) = await _infra.VmStateAsync(e.AzureVm, fresh: true);
                 if (vm == null) continue;
@@ -196,7 +197,7 @@ namespace NetOps.Api.Services
                 int cur = ladder.FindIndex(s => string.Equals(s, vm.Size, StringComparison.OrdinalIgnoreCase));
                 int max = ladder.FindIndex(s => string.Equals(s, p.MaxSize, StringComparison.OrdinalIgnoreCase));
                 if (cur < 0 || cur + 1 >= ladder.Count || (max >= 0 && cur + 1 > max)) continue;    // không nằm trên thang hoặc đã chạm trần
-                var reason = $"{_o.ScaleWindowMinutes} phút qua: CPU P95 {p95:0}% (ngưỡng {_o.ScaleCpuP95}%), RAM TB {ramAvg:0}% (ngưỡng {_o.ScaleRamAvg}%).";
+                var reason = $"{_o.ScaleWindowMinutes} phút qua: CPU ≥ {_o.ScaleCpuP95}% trong {hotShare:P0} thời gian (cần ≥ 80%), RAM TB {ramAvg:0}% (ngưỡng {_o.ScaleRamAvg}%).";
                 _infra.Request(e.Id, "resize", "auto", reason, toSize: ladder[cur + 1], needApproval: p.ScaleMode != "Auto");
             }
         }

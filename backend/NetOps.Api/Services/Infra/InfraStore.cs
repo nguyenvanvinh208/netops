@@ -157,6 +157,11 @@ namespace NetOps.Api.Services
             s.Actions.Where(a => a.ServerId == serverId && a.Kind == kind && a.Status == "Success")
                      .OrderByDescending(a => a.Id).FirstOrDefault() is { } a ? Clone(a) : null, false);
 
+        /// <summary>Lần chạy gần nhất đã kết thúc (thành công HOẶC thất bại) – để không thử lại liên tục khi Azure từ chối.</summary>
+        public InfraAction? LastFinished(int serverId, string kind) => Locked(s =>
+            s.Actions.Where(a => a.ServerId == serverId && a.Kind == kind && (a.Status == "Success" || a.Status == "Failed"))
+                     .OrderByDescending(a => a.Id).FirstOrDefault() is { } a ? Clone(a) : null, false);
+
         public List<InfraAction> Interrupted() => Locked(s => s.Actions.Where(a => a.Status == "Running").Select(Clone).ToList(), false);
 
         private static T Clone<T>(T x) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(x))!;
