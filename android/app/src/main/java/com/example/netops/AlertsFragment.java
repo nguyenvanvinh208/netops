@@ -30,6 +30,7 @@ public class AlertsFragment extends BaseFragment {
         Net.call(this, ApiClient.get().alerts(FILTERS[filter], 50), (Models.AlertsResp r) -> {
             if (filter != f) return;
             data = r;
+            act().setAlertDot(r.active > 0);
             render();
         });
         loadHealing();

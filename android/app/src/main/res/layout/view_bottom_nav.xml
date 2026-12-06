@@ -117,6 +117,8 @@
                     android:src="@drawable/ic_bell"
                     android:tint="@color/dim" />
                 <View
+                    android:id="@+id/nav_alert_dot"
+                    android:visibility="gone"
                     android:layout_width="9dp"
                     android:layout_height="9dp"
                     android:background="@drawable/bg_oval_f_red_s_nav_w2"

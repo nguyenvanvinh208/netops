@@ -68,6 +68,8 @@ public class MainActivity extends AppCompatActivity implements Nav.Listener {
         bottomNav = findViewById(R.id.bottom_nav);
         navRow = bottomNav.findViewById(R.id.nav_row);
         pillWrap = bottomNav.findViewById(R.id.nav_pill_wrap);
+        alertDot = bottomNav.findViewById(R.id.nav_alert_dot);
+        com.example.netops.net.Realtime.get().on("alert", onAlert);
 
         for (int i = 0; i < navRow.getChildCount(); i++) {
             final int idx = i;
@@ -124,6 +126,31 @@ public class MainActivity extends AppCompatActivity implements Nav.Listener {
                 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 7);
     }
+
+    // ------------------------------------------------------------------ chấm đỏ trên tab Cảnh báo
+    // Chỉ hiện khi còn cảnh báo ĐANG MỞ (Active). Hết sự cố -> chấm tự tắt.
+    private View alertDot;
+    private final android.os.Handler dotTimer = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final com.example.netops.net.Realtime.Listener onAlert = p -> refreshAlertDot();
+    private final Runnable dotTick = new Runnable() {
+        @Override public void run() { refreshAlertDot(); dotTimer.postDelayed(this, 60_000); }
+    };
+
+    @Override protected void onResume() { super.onResume(); dotTimer.removeCallbacks(dotTick); dotTimer.post(dotTick); }
+    @Override protected void onPause() { dotTimer.removeCallbacks(dotTick); super.onPause(); }
+    @Override protected void onDestroy() { com.example.netops.net.Realtime.get().off("alert", onAlert); super.onDestroy(); }
+
+    void refreshAlertDot() {
+        if (alertDot == null || com.example.netops.net.Session.token == null) return;
+        com.example.netops.net.ApiClient.get().alerts("active", 1).enqueue(new retrofit2.Callback<com.example.netops.net.Models.AlertsResp>() {
+            @Override public void onResponse(retrofit2.Call<com.example.netops.net.Models.AlertsResp> c, retrofit2.Response<com.example.netops.net.Models.AlertsResp> r) {
+                if (r.isSuccessful() && r.body() != null) setAlertDot(r.body().active > 0);
+            }
+            @Override public void onFailure(retrofit2.Call<com.example.netops.net.Models.AlertsResp> c, Throwable t) { }
+        });
+    }
+
+    void setAlertDot(boolean on) { if (alertDot != null) alertDot.setVisibility(on ? View.VISIBLE : View.GONE); }
 
     @Override public void onNav() { show(Nav.get().current()); }
 
