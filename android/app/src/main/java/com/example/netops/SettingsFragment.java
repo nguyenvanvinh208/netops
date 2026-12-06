@@ -7,7 +7,6 @@ import com.example.netops.net.ApiClient;
 import com.example.netops.net.Models;
 import com.example.netops.net.Session;
 
-import java.util.Locale;
 
 /** Cai dat app: luu len server theo tai khoan (PUT api/Profile/settings); nguong auto-healing doc tu GET api/Healing/rules. */
 public class SettingsFragment extends BaseFragment {
@@ -30,11 +29,6 @@ public class SettingsFragment extends BaseFragment {
             applyFrom(p.settings);
             n.setChecked(Store.notif);
                     pollChips();
-        });
-        Net.call(this, ApiClient.get().healingRules(), (Models.Rules r) -> {
-            if (r == null) return;
-            ((TextView) v(R.id.st_cpu_t)).setText(String.format(Locale.US, "CPU  >  %.0f%%", r.cpuThreshold));
-            ((TextView) v(R.id.st_ram_t)).setText(String.format(Locale.US, "RAM  >  %.0f%%", r.ramThreshold));
         });
     }
 
