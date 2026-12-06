@@ -62,9 +62,11 @@ public class InfraFragment extends BaseFragment {
         // kết nối Azure
         if (status != null && status.azure != null) {
             Models.InfraAzure az = status.azure;
-            list.addView(note(az.ready
-                    ? "Đã kết nối Azure (" + ("ManagedIdentity".equals(az.auth) ? "Managed Identity" : "Service Principal") + ") · " + az.resourceGroup + " · " + az.location
-                    : I18n.t("Chưa kết nối Azure: ") + az.error, az.ready ? C.CYAN : C.AMBER));
+            if (az.ready) {
+                TextView t = text("● Azure · " + az.resourceGroup + " · " + az.location, 12, C.MUTED, false);
+                t.setPadding(UI.dp(4), 0, 0, 0);
+                list.addView(t);
+            } else list.addView(note(I18n.t("Chưa kết nối Azure: ") + az.error, C.AMBER));
         }
 
         // đề xuất chờ duyệt
@@ -134,9 +136,10 @@ public class InfraFragment extends BaseFragment {
         c.addView(text(roleText(s.role) + " · " + s.host + " · " + power + (s.self ? I18n.t(" · máy chạy API") : "") + (s.managed ? I18n.t(" · NetOps tạo") : ""), 12, C.MUTED, false));
         c.addView(gap(8));
         c.addView(text(s.online
-                ? String.format(Locale.US, "CPU %.0f%%  ·  RAM %.0f%%  ·  Disk %.0f%%  ·  GPU: %s", s.cpu, s.ram, s.disk, s.gpu == null || s.gpu.isEmpty() ? I18n.t("không có") : s.gpu)
+                ? String.format(Locale.US, "CPU %.0f%%  ·  RAM %.0f%%  ·  Disk %.0f%%", s.cpu, s.ram, s.disk)
+                        + (s.gpu == null || s.gpu.isEmpty() ? "" : "  ·  GPU: " + s.gpu)
                 : I18n.t("Mất kết nối SSH"), 13, s.online ? C.TEXT : C.RED, false));
-        c.addView(text(s.specs + I18n.t(" container được bảo vệ (tự cài lại nếu mất)"), 12, C.MUTED, false));
+        c.addView(text(s.specs + I18n.t(" container được bảo vệ"), 12, C.MUTED, false));
 
         if (s.vmError != null && s.azureVm != null && !s.azureVm.isEmpty()) { c.addView(gap(8)); c.addView(note(s.vmError, C.AMBER)); }
         if (s.missing != null && !s.missing.isEmpty()) { c.addView(gap(8)); c.addView(note(I18n.t("Thiếu container: ") + join(s.missing), C.AMBER)); }
@@ -147,35 +150,32 @@ public class InfraFragment extends BaseFragment {
                     + (s.pending.lastLog != null ? "\n" + s.pending.lastLog : ""), C.CYAN));
         }
 
-        // chính sách (Admin bấm để đổi)
+        // chính sách: 1 dòng tóm tắt, chạm để chỉnh (chỉ chỉnh 1 lần rồi để đó, không cần 4 nút trên màn hình)
         if (s.policy != null && s.azureVm != null && !s.azureVm.isEmpty()) {
             c.addView(gap(10));
-            ViewGroup pol = buttons(c);
-            pol.addView(toggle(I18n.t("Tự bật lại"), s.policy.autoRestart, s.self, () -> policy(s, "autoRestart", !s.policy.autoRestart)));
-            pol.addView(toggle(I18n.t("Tự dựng lại"), s.policy.autoRebuild, s.self, () -> policy(s, "autoRebuild", !s.policy.autoRebuild)));
-            pol.addView(toggle(I18n.t("Tự cài lại container"), s.policy.autoReinstall, false, () -> policy(s, "autoReinstall", !s.policy.autoReinstall)));
-            String mode = s.policy.scaleMode == null ? "Suggest" : s.policy.scaleMode;
-            String next = "Off".equals(mode) ? "Suggest" : "Suggest".equals(mode) ? "Auto" : "Off";
-            pol.addView(toggle("Nâng cấp: " + ("Off".equals(mode) ? "tắt" : "Auto".equals(mode) ? "tự động" : "đề xuất"),
-                    !"Off".equals(mode), false, () -> policy(s, "scaleMode", next)));
+            LinearLayout pr = row();
+            pr.setPadding(UI.dp(12), UI.dp(10), UI.dp(12), UI.dp(10));
+            pr.setBackground(UI.rect(C.FIELD, C.STROKE, 1, 12));
+            TextView pt = text(policySummary(s), 12.5f, C.TEXT, false);
+            pt.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            pr.addView(pt);
+            pr.addView(text("  ›", 18, C.MUTED, true));
+            pr.setOnClickListener(x -> openPolicy(s));
+            c.addView(pr);
         }
 
-        // thao tác
-        c.addView(gap(10));
+        // thao tác: chỉ 2 nút hay dùng + "⋯" chứa thao tác hiếm / nguy hiểm
+        c.addView(gap(4));
         ViewGroup row = buttons(c);
         boolean hasVm = s.azureVm != null && !s.azureVm.isEmpty() && s.vm != null;
         boolean busy = s.pending != null;
         if (hasVm && !busy) {
-            if (!"running".equals(s.vm.power)) row.addView(button("Bật", C.GREEN, () -> act(s, "start", null)));
+            if (!"running".equals(s.vm.power)) row.addView(button(I18n.isEn() ? "Start VM" : "Bật máy", C.GREEN, () -> act(s, "start", null)));
             else row.addView(button(I18n.t("Khởi động lại"), C.CYAN, () -> act(s, "restart", null)));
-            if (Session.isAdmin()) {
-                row.addView(button("Redeploy", C.CYAN, () -> act(s, "redeploy", null)));
-                row.addView(button(I18n.t("Đổi cỡ"), C.VIOLET, () -> openResize(s)));
-                if (!s.self) row.addView(button(I18n.t("Dựng lại"), C.RED, () -> act(s, "rebuild", null)));
-            }
+            if (Session.isAdmin()) row.addView(button(I18n.t("Đổi cỡ"), C.VIOLET, () -> openResize(s)));
         }
         if (!busy && s.missing != null && !s.missing.isEmpty()) row.addView(button(I18n.t("Cài lại ") + s.missing.size() + " container", C.AMBER, () -> act(s, "reinstall", null)));
-        if (!busy && s.managed && Session.isAdmin()) row.addView(button(I18n.t("Xóa server"), C.RED, () -> deleteServer(s)));
+        if (!busy && Session.isAdmin() && ((hasVm) || s.managed)) row.addView(button("  ⋯  ", C.MUTED, () -> openMore(s, hasVm)));
         if (row.getChildCount() == 0) row.setVisibility(View.GONE);
         return c;
     }
@@ -223,6 +223,103 @@ public class InfraFragment extends BaseFragment {
                     Store.say(m != null && m.message != null ? m.message : I18n.t("Đang xóa"));
                     load();
                 }));
+    }
+
+    // ---------------------------------------------------------------- chính sách tự sửa
+    private String policySummary(Models.InfraServer s) {
+        Models.InfraPolicy p = s.policy;
+        List<String> on = new ArrayList<>();
+        if (!s.self && p.autoRestart) on.add(I18n.t("bật lại máy"));
+        if (!s.self && p.autoRebuild) on.add(I18n.t("dựng lại máy"));
+        if (p.autoReinstall) on.add(I18n.t("cài lại container"));
+        String fix = on.isEmpty() ? I18n.t("Tự sửa: tắt") : I18n.t("Tự sửa: ") + join(on);
+        String mode = p.scaleMode == null ? "Suggest" : p.scaleMode;
+        String scale = I18n.t("Nâng cấp: ") + (I18n.isEn() ? ("Off".equals(mode) ? "off" : "Auto".equals(mode) ? "automatic" : "suggest") : ("Off".equals(mode) ? "tắt" : "Auto".equals(mode) ? "tự động" : "đề xuất"));
+        return (s.self ? I18n.t("Máy chạy API · watchdog Server 3 theo dõi\n") : "") + fix + "\n" + scale;
+    }
+
+    private void openPolicy(final Models.InfraServer s) {
+        if (!Session.isAdmin()) { Store.say(I18n.t("Chỉ Admin đổi được chính sách")); return; }
+        final LinearLayout box = sheet(I18n.t("Tự sửa · ") + s.name, I18n.t("NetOps tự làm những việc được bật khi phát hiện sự cố."));
+        final LinearLayout body = new LinearLayout(act());
+        body.setOrientation(LinearLayout.VERTICAL);
+        box.addView(body);
+        final Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            body.removeAllViews();
+            Models.InfraPolicy p = s.policy;
+            if (s.self) body.addView(note(I18n.t("Đây là máy chạy NetOps: nếu máy chết thì NetOps không tự cứu được, nên việc bật lại / dựng lại do watchdog trên Server 3 đảm nhận."), C.CYAN));
+            else {
+                body.addView(policyRow(I18n.t("Tự bật lại máy"), I18n.t("Máy ảo bị tắt trên Azure thì tự bật lên"), p.autoRestart,
+                        () -> setPolicy(s, "autoRestart", p.autoRestart = !p.autoRestart, draw[0])));
+                body.addView(policyRow(I18n.t("Tự dựng lại máy"), I18n.t("Máy hỏng hẳn thì tạo máy mới cùng IP, khôi phục từ backup"), p.autoRebuild,
+                        () -> setPolicy(s, "autoRebuild", p.autoRebuild = !p.autoRebuild, draw[0])));
+            }
+            body.addView(policyRow(I18n.t("Tự cài lại container"), I18n.t("Container mất hẳn thì tạo lại theo công thức đã lưu"), p.autoReinstall,
+                    () -> setPolicy(s, "autoReinstall", p.autoReinstall = !p.autoReinstall, draw[0])));
+            body.addView(gap(10));
+            body.addView(text(I18n.t("Nâng cấp cỡ máy khi quá tải"), 13, C.TEXT, true));
+            body.addView(gap(6));
+            final String[] modes = {"Off", "Suggest", "Auto"};
+            final String[] names = I18n.isEn() ? new String[]{"Off", "Suggest", "Auto"} : new String[]{"Tắt", "Đề xuất", "Tự động"};
+            String cur = p.scaleMode == null ? "Suggest" : p.scaleMode;
+            int idx = "Off".equals(cur) ? 0 : "Auto".equals(cur) ? 2 : 1;
+            LinearLayout chips = new LinearLayout(act());
+            body.addView(chips);
+            UI.chips(chips, names, idx, false, i -> { p.scaleMode = modes[i]; setPolicy(s, "scaleMode", modes[i], draw[0]); });
+            body.addView(gap(4));
+            body.addView(text(I18n.t("Đề xuất: chờ Admin duyệt. Tự động: tự đổi cỡ (tốn thêm phí)."), 11.5f, C.MUTED, false));
+        };
+        draw[0].run();
+    }
+
+    private View policyRow(String title, String sub, boolean on, Runnable onTap) {
+        LinearLayout r = row();
+        r.setPadding(0, UI.dp(8), 0, UI.dp(8));
+        LinearLayout col = new LinearLayout(act());
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        col.addView(text(title, 14, C.TEXT, true));
+        col.addView(text(sub, 11.5f, C.MUTED, false));
+        r.addView(col);
+        TextView sw = pill(I18n.isEn() ? (on ? "ON" : "OFF") : (on ? "BẬT" : "TẮT"), on ? C.GREEN : C.MUTED);
+        r.addView(sw);
+        r.setOnClickListener(x -> onTap.run());
+        return r;
+    }
+
+    private void setPolicy(final Models.InfraServer s, String key, Object value, Runnable redraw) {
+        redraw.run();                                         // đổi ngay trên màn hình, server xác nhận sau
+        Map<String, Object> body = new HashMap<>();
+        body.put(key, value);
+        Net.call(this, ApiClient.get().infraPolicy(s.id, body), (AuthModels.Msg m) -> load(), (c, m) -> { Store.say(m); load(); closeSheet(); });
+    }
+
+    // ---------------------------------------------------------------- thao tác khác (hiếm dùng / nguy hiểm)
+    private void openMore(final Models.InfraServer s, boolean hasVm) {
+        final LinearLayout box = sheet(I18n.t("Thao tác khác · ") + s.name, I18n.t("Chỉ dùng khi Khởi động lại không giải quyết được."));
+        if (hasVm) {
+            box.addView(moreRow(I18n.t("Redeploy"), I18n.t("Azure chuyển máy sang máy chủ vật lý khác (5–15 phút)"), C.CYAN,
+                    () -> { closeSheet(); act(s, "redeploy", null); }));
+            if (!s.self) box.addView(moreRow(I18n.t("Dựng lại máy"), I18n.t("Xóa máy hỏng, tạo máy mới, khôi phục từ backup. Mất dữ liệu sau lần backup cuối."), C.RED,
+                    () -> { closeSheet(); act(s, "rebuild", null); }));
+        }
+        if (s.managed) box.addView(moreRow(I18n.t("Xóa server"), I18n.t("Xóa máy ảo, ổ đĩa, card mạng trên Azure. Không thể hoàn tác."), C.RED,
+                () -> { closeSheet(); deleteServer(s); }));
+    }
+
+    private View moreRow(String title, String sub, int color, Runnable onTap) {
+        LinearLayout r = new LinearLayout(act());
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(UI.dp(14), UI.dp(12), UI.dp(14), UI.dp(12));
+        r.setBackground(UI.rect(UI.alpha(color, 0.08f), UI.alpha(color, 0.35f), 1, 12));
+        r.addView(text(title, 14, color, true));
+        r.addView(text(sub, 11.5f, C.MUTED, false));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = UI.dp(8);
+        r.setLayoutParams(lp);
+        r.setOnClickListener(x -> onTap.run());
+        return r;
     }
 
     // ---------------------------------------------------------------- đổi cỡ
@@ -396,12 +493,6 @@ public class InfraFragment extends BaseFragment {
         lp.topMargin = UI.dp(6);
         b.setLayoutParams(lp);
         b.setOnClickListener(x -> onTap.run());
-        return b;
-    }
-
-    private TextView toggle(String label, boolean on, boolean disabled, Runnable onTap) {
-        TextView b = button((on ? "● " : "○ ") + label, disabled ? C.DIM : on ? C.GREEN : C.MUTED, onTap);
-        if (disabled) b.setOnClickListener(x -> Store.say(I18n.t("Máy chạy API do watchdog trên Server 3 tự sửa")));
         return b;
     }
 
