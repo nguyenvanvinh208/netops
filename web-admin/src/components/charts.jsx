@@ -100,6 +100,10 @@ export function LineChart({ labels, series, height = 240, yMax, fmt = v => v, th
                 <g key={series[k].name}>
                   {area && <path d={p.area} fill={series[k].color} opacity={0.12} />}
                   <path d={p.line} fill="none" stroke={series[k].color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+                  {/* điểm đứng một mình (2 bên không có số liệu) không vẽ được thành đường -> vẽ chấm */}
+                  {series[k].values.map((v, i, a) => v != null && a[i - 1] == null && a[i + 1] == null && (
+                    <circle key={i} cx={x(i)} cy={y(v)} r={2.5} fill={series[k].color} />
+                  ))}
                 </g>
               ))}
               {ends.map(e => (

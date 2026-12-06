@@ -40,7 +40,7 @@ function downloadCsv(a) {
 
 export default function Analytics() {
   const [days, setDays] = useState(30);
-  const a = useLoad(() => get('/api/Admin/analytics?days=' + days), [days]);
+  const a = useLoad(() => get(`/api/Admin/analytics?days=${days}&tz=${-new Date().getTimezoneOffset()}`), [days]);
   const rules = useLoad(() => get('/api/Healing/rules').catch(() => null), []);
   const range = days <= 7 ? '7d' : '30d';
   const metrics = useLoad(async () => {
@@ -77,10 +77,13 @@ export default function Analytics() {
 
   const labels = d ? d.series.days.map(dayLabel) : [];
   const ms = metrics.data?.filter(s => s.m) || [];
+  // nhãn trục X lấy từ mốc thời gian server trả về (fromMs + i*stepMs), đổi sang giờ máy người xem
   const mLabels = ms[0]?.m ? ms[0].m.cpu.map((_, i, arr) => {
-    const t = new Date(Date.now() - (range === '7d' ? 7 : 30) * 86400000 * (1 - (i + 1) / arr.length));
+    const m0 = ms[0].m;
+    const t = m0.fromMs != null ? new Date(m0.fromMs + i * m0.stepMs) : new Date(Date.now() - (range === '7d' ? 7 : 30) * 86400000 * (1 - (i + 1) / arr.length));
     return `${String(t.getDate()).padStart(2, '0')}/${String(t.getMonth() + 1).padStart(2, '0')}${range === '7d' ? ' ' + String(t.getHours()).padStart(2, '0') + 'h' : ''}`;
   }) : [];
+  const chartNote = range === '7d' ? '7 ngày gần nhất, trung bình mỗi 6 giờ' : `30 ngày gần nhất, trung bình theo ngày${days > 30 ? ' (số đo CPU/RAM chỉ lưu 31 ngày)' : days < 30 ? ' (biểu đồ không có mốc 14 ngày)' : ''}`;
 
   return (
     <>
@@ -98,7 +101,7 @@ export default function Analytics() {
         <div className="kpis">
           <Kpi label="Độ sẵn sàng server" icon={LuActivity} value={pct(derived.availability)} unit="%"
             tone={derived.availability == null ? '' : derived.availability >= 99 ? 'ok' : derived.availability >= 95 ? 'warn' : 'bad'}
-            bar={derived.availability} note={`Trung bình ${d.servers.length} server · mục tiêu ≥ 99%`} />
+            bar={derived.availability} note={`TB ${d.servers.length} server, lúc hệ thống đang chạy · mục tiêu ≥ 99%`} />
           <Kpi label="Thời gian xử lý cảnh báo" icon={LuTimer} value={d.alerts.mttrSeconds == null ? '—' : fmtDuration(d.alerts.mttrSeconds)}
             note={`${fmtNum(d.alerts.total)} cảnh báo · ${fmtNum(d.alerts.open)} đang mở · ${fmtNum(d.alerts.critical)} nghiêm trọng`} />
           <Kpi label="Tự phục hồi thành công" icon={LuHeartPulse} value={d.healing.attempts ? pct(d.healing.successRate) : '—'} unit={d.healing.attempts ? '%' : ''}
@@ -110,17 +113,17 @@ export default function Analytics() {
         </div>
 
         <div className="grid-2e">
-          <Panel title="CPU theo server" sub={`Trung bình theo ${range === '7d' ? '6 giờ' : 'ngày'}, %${r ? ` · ngưỡng cảnh báo ${r.cpuThreshold}%` : ''}`}>
+          <Panel title="CPU theo server" sub={`${chartNote}, % · ô trống = máy tắt${r ? ` · ngưỡng cảnh báo ${r.cpuThreshold}%` : ''}`}>
             {ms.length ? <LineChart labels={mLabels} yMax={100} threshold={r?.cpuThreshold} fmt={v => v + '%'} ariaLabel="CPU theo server"
-              series={ms.map((s, i) => ({ name: s.name, color: SERIES[i], values: s.m.cpu }))} /> : <Skeleton h={240} />}
+              series={ms.map((s, i) => ({ name: s.name, color: SERIES[i], values: s.m.cpuPts || s.m.cpu }))} /> : <Skeleton h={240} />}
           </Panel>
-          <Panel title="RAM theo server" sub={`Trung bình theo ${range === '7d' ? '6 giờ' : 'ngày'}, %${r ? ` · ngưỡng cảnh báo ${r.ramThreshold}%` : ''}`}>
+          <Panel title="RAM theo server" sub={`${chartNote}, % · ô trống = máy tắt${r ? ` · ngưỡng cảnh báo ${r.ramThreshold}%` : ''}`}>
             {ms.length ? <LineChart labels={mLabels} yMax={100} threshold={r?.ramThreshold} fmt={v => v + '%'} ariaLabel="RAM theo server"
-              series={ms.map((s, i) => ({ name: s.name, color: SERIES[i], values: s.m.ram }))} /> : <Skeleton h={240} />}
+              series={ms.map((s, i) => ({ name: s.name, color: SERIES[i], values: s.m.ramPts || s.m.ram }))} /> : <Skeleton h={240} />}
           </Panel>
         </div>
 
-        <div className="section-title"><h2>So sánh server</h2><p>Độ sẵn sàng = số mẫu đo được ÷ số phút kể từ khi bắt đầu đo (1 mẫu/phút)</p></div>
+        <div className="section-title"><h2>So sánh server</h2><p>Độ sẵn sàng = số lần server trả lời ÷ số lần NetOps đo (1 lần/phút). Lúc tắt cả hệ thống để tiết kiệm phí không bị tính là sự cố.</p></div>
         <section className="panel">
           <div className="table-wrap">
             <table>
@@ -216,10 +219,10 @@ export default function Analytics() {
           </Panel>
           <Panel title="Cách tính chỉ số" actions={<LuInfo aria-hidden="true" style={{ color: 'var(--ink-3)' }} />}>
             <dl className="defs">
-              <div><dt>Độ sẵn sàng</dt><dd>Mẫu đo thành công ÷ số phút kể từ lúc bắt đầu đo. Server mất SSH thì phút đó không có mẫu.</dd></div>
+              <div><dt>Độ sẵn sàng</dt><dd>Số lần server trả lời ÷ số lần NetOps đo (mỗi phút 1 lần, chỉ tính lúc NetOps đang chạy). Server mất SSH trong lúc các máy khác vẫn chạy thì bị trừ.</dd></div>
               <div><dt>Thời gian xử lý cảnh báo</dt><dd>Trung bình (lúc đóng − lúc tạo) của các cảnh báo đã đóng trong khoảng.</dd></div>
               <div><dt>Tự phục hồi thành công</dt><dd>Lần khởi động lại thành công ÷ tổng lần thử (không tính lần bỏ cuộc sau {r?.maxAttempts ?? 3} lần thử).</dd></div>
-              <div><dt>Sao lưu thành công</dt><dd>Bản thành công ÷ (thành công + thất bại). Bản đang chạy không được tính.</dd></div>
+              <div><dt>Sao lưu thành công</dt><dd>Bản thành công ÷ (thành công + thất bại). Bản đã tự xóa do quá hạn vẫn tính là thành công; bản đang chạy không tính.</dd></div>
               <div><dt>CPU P95</dt><dd>95% thời gian CPU thấp hơn mức này — ít bị ảnh hưởng bởi đỉnh nhất thời hơn CPU đỉnh.</dd></div>
             </dl>
           </Panel>

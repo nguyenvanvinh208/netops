@@ -217,7 +217,7 @@ function ServerCard({ s, status, onChanged, onLog }) {
         <div className="stat-line">
           <span><b>{s.online ? s.cpu + '%' : '—'}</b>CPU</span><span><b>{s.online ? s.ram + '%' : '—'}</b>RAM</span>
           <span><b>{s.online ? s.disk + '%' : '—'}</b>Disk</span>
-          <span><b style={{ fontSize: 14 }}>{s.gpu || 'Không có'}</b>GPU</span>
+          {s.gpu && <span><b style={{ fontSize: 14 }}>{s.gpu}</b>GPU</span>}
           <span><b>{s.specs}</b>container được bảo vệ</span>
         </div>
 

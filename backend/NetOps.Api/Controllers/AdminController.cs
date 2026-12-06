@@ -297,12 +297,16 @@ namespace NetOps.Api.Controllers
         // GET api/Admin/analytics?days=7|14|30|90
         // Mọi chỉ số đều có định nghĩa rõ ràng (xem chú thích từng dòng) để số liệu "hợp lý", kiểm chứng được.
         [HttpGet("analytics")]
-        public async Task<IActionResult> Analytics([FromQuery] int days = 30)
+        public async Task<IActionResult> Analytics([FromQuery] int days = 30, [FromQuery] int tz = 0)
         {
             days = Math.Clamp(days, 1, 90);
+            tz = Math.Clamp(tz, -720, 840);                       // lệch múi giờ của trình duyệt (phút), VN = 420
+            var off = TimeSpan.FromMinutes(tz);
             var now = DateTime.UtcNow;
-            var since = now.Date.AddDays(-(days - 1));
-            var dayList = Enumerable.Range(0, days).Select(i => since.AddDays(i)).ToList();
+            var localToday = (now + off).Date;
+            var dayList = Enumerable.Range(0, days).Select(i => localToday.AddDays(i - (days - 1))).ToList();   // ngày theo giờ người xem
+            var since = DateTime.SpecifyKind(dayList[0] - off, DateTimeKind.Utc);   // 00:00 giờ người xem, đổi về UTC (Npgsql cần Kind=Utc)
+            DateTime Day(DateTime utc) => (utc + off).Date;        // sự kiện thuộc ngày nào (giờ người xem)
 
             var alerts = await _db.Alerts.Where(a => a.CreatedAt >= since).ToListAsync();
             var heals = await _db.HealingEvents.Where(h => h.CreatedAt >= since).ToListAsync();
@@ -311,7 +315,11 @@ namespace NetOps.Api.Controllers
             var users = await _db.Users.Select(u => new { u.Role, u.Disabled }).ToListAsync();
             var activeUserIds = await _db.DeviceSessions.Where(s => s.LastUsedAt >= since).Select(s => s.UserId).Distinct().CountAsync();
 
-            // --- Độ sẵn sàng: MonitorWorker lưu 1 mẫu/phút khi SSH được -> số mẫu / số phút kể từ lúc bắt đầu đo
+            // --- Độ sẵn sàng (trong thời gian NetOps đang giám sát):
+            // mỗi phút MonitorWorker ghi 1 "vòng đo" chung cho mọi server đang SSH được (cùng mốc At).
+            // Độ sẵn sàng = số vòng server có mặt ÷ số vòng đo kể từ khi server bắt đầu được đo.
+            // Lúc cả hệ thống tắt (tắt máy ảo để tiết kiệm phí) không có vòng đo nào -> không tính là sự cố.
+            var rounds = await _db.MetricSamples.Where(m => m.At >= since).Select(m => m.At).Distinct().ToListAsync();
             var servers = new List<object>();
             foreach (var entry in _ssh.Servers.ToList())
             {
@@ -320,7 +328,7 @@ namespace NetOps.Api.Controllers
                 var rows = await _db.MetricSamples.Where(m => m.ServerId == sid && m.At >= since)
                     .Select(m => new { m.At, m.Cpu, m.Ram, m.Disk }).ToListAsync();
                 var start = firstEver.HasValue && firstEver.Value > since ? firstEver.Value : since;
-                var expected = Math.Max(1, (now - start).TotalMinutes);
+                var expected = Math.Max(1, rounds.Count(t => t >= start));
                 var snap = _state.Get(sid);
                 servers.Add(new
                 {
@@ -345,7 +353,9 @@ namespace NetOps.Api.Controllers
             var healTries = heals.Where(h => h.Action != "give_up").ToList();
             var healOk = healTries.Where(h => h.Result == "Success").ToList();
             // --- Sao lưu: tỉ lệ thành công = Success / (Success + Failed) trong khoảng
-            var bOk = backups.Where(b => b.Status == "Success").ToList();
+            // bản "Deleted" là bản đã thành công rồi bị xóa do quá hạn giữ -> vẫn tính là thành công
+            var bOk = backups.Where(b => b.Status is "Success" or "Deleted").ToList();
+            var bStored = backups.Where(b => b.Status == "Success").ToList();     // còn đang lưu (dung lượng)
             var bDone = backups.Where(b => b.Status is "Success" or "Failed" or "Deleted").ToList();
 
             var containers = _state.All().SelectMany(s => s.Containers.Select(c => new { s.Id, c.Status, c.Health })).ToList();
@@ -359,14 +369,14 @@ namespace NetOps.Api.Controllers
                 series = new
                 {
                     days = dayList.Select(d => d.ToString("yyyy-MM-dd")),
-                    alertsCritical = dayList.Select(d => alerts.Count(a => a.CreatedAt.Date == d && a.Severity == "critical")),
-                    alertsWarning = dayList.Select(d => alerts.Count(a => a.CreatedAt.Date == d && a.Severity != "critical")),
-                    healOk = dayList.Select(d => healTries.Count(h => h.CreatedAt.Date == d && h.Result == "Success")),
-                    healFail = dayList.Select(d => healTries.Count(h => h.CreatedAt.Date == d && h.Result != "Success")),
-                    backupOk = dayList.Select(d => bOk.Count(b => b.StartedAt.Date == d)),
-                    backupFail = dayList.Select(d => backups.Count(b => b.StartedAt.Date == d && b.Status == "Failed")),
-                    backupBytes = dayList.Select(d => bOk.Where(b => b.StartedAt.Date == d).Sum(b => b.SizeBytes)),
-                    actions = dayList.Select(d => audit.Count(a => a.CreatedAt.Date == d))
+                    alertsCritical = dayList.Select(d => alerts.Count(a => Day(a.CreatedAt) == d && a.Severity == "critical")),
+                    alertsWarning = dayList.Select(d => alerts.Count(a => Day(a.CreatedAt) == d && a.Severity != "critical")),
+                    healOk = dayList.Select(d => healTries.Count(h => Day(h.CreatedAt) == d && h.Result == "Success")),
+                    healFail = dayList.Select(d => healTries.Count(h => Day(h.CreatedAt) == d && h.Result != "Success")),
+                    backupOk = dayList.Select(d => bOk.Count(b => Day(b.StartedAt) == d)),
+                    backupFail = dayList.Select(d => backups.Count(b => Day(b.StartedAt) == d && b.Status == "Failed")),
+                    backupBytes = dayList.Select(d => bStored.Where(b => Day(b.StartedAt) == d).Sum(b => b.SizeBytes)),
+                    actions = dayList.Select(d => audit.Count(a => Day(a.CreatedAt) == d))
                 },
                 servers,
                 alerts = new
@@ -393,12 +403,12 @@ namespace NetOps.Api.Controllers
                     success = bOk.Count,
                     failed = backups.Count(b => b.Status == "Failed"),
                     successRate = bDone.Count == 0 ? (double?)null : Math.Round(bOk.Count * 100.0 / bDone.Count, 1),
-                    totalBytes = bOk.Sum(b => b.SizeBytes),
+                    totalBytes = bStored.Sum(b => b.SizeBytes),
                     byDb = _backup.Databases.Select(d => new
                     {
                         key = d.Key, name = d.Name,
                         count = bOk.Count(b => b.DbKey == d.Key),
-                        bytes = bOk.Where(b => b.DbKey == d.Key).Sum(b => b.SizeBytes),
+                        bytes = bStored.Where(b => b.DbKey == d.Key).Sum(b => b.SizeBytes),
                         last = bOk.Where(b => b.DbKey == d.Key).OrderByDescending(b => b.StartedAt).Select(b => (DateTime?)b.StartedAt).FirstOrDefault()
                     })
                 },

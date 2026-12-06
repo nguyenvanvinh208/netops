@@ -14,7 +14,7 @@ namespace NetOps.Api.Services
         public bool HealOnHighUsage { get; set; } = true;
         public int MaxAttempts { get; set; } = 3;              // thử tối đa N lần trong WindowMinutes
         public int WindowMinutes { get; set; } = 10;
-        public int[] BackoffSeconds { get; set; } = { 0, 30, 120 };
+        public int[] BackoffSeconds { get; set; } = Array.Empty<int>();   // trống = mặc định 0/30/120 (xem Program.cs; tránh bị cộng dồn với appsettings)
         public bool DefaultAutoHeal { get; set; } = true;      // container mới phát hiện có bật auto-heal không
         public int SampleEverySeconds { get; set; } = 60;      // lưu mẫu biểu đồ mỗi N giây
         public int KeepMetricDays { get; set; } = 31;

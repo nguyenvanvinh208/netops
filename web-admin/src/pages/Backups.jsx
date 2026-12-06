@@ -12,7 +12,7 @@ import { Badge, Field, Modal, PageHead, Switch, useConfirm, useToast } from '../
 
 const STORAGE = { AzureBlob: 'Azure Hot', AzureCool: 'Azure Cool', Local: 'Ổ đĩa server' };
 const FREQ = { Daily: 'Hàng ngày', Weekly: 'Hàng tuần', Monthly: 'Hàng tháng' };
-const STATUS = { Success: ['ok', 'Thành công'], Failed: ['bad', 'Thất bại'], Running: ['brand', 'Đang chạy'] };
+const STATUS = { Success: ['ok', 'Thành công'], Failed: ['bad', 'Thất bại'], Running: ['brand', 'Đang chạy'], Deleted: ['', 'Đã xóa (quá hạn)'] };
 
 // chuyển giờ UTC <-> giờ địa phương (phút trong ngày)
 const OFFSET = -new Date().getTimezoneOffset();          // vd Việt Nam = +420

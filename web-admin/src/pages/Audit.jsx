@@ -10,7 +10,7 @@ import { Badge, Empty, ErrorBox, PageHead, Skeleton, useToast } from '../compone
 
 export const GROUP_LABEL = {
   user: 'Người dùng', sshkey: 'SSH key', backup: 'Sao lưu', alert: 'Cảnh báo', container: 'Container',
-  terminal: 'Terminal', image: 'Image', auth: 'Đăng nhập', healing: 'Tự phục hồi', profile: 'Hồ sơ'
+  terminal: 'Terminal', image: 'Image', auth: 'Đăng nhập', healing: 'Tự phục hồi', profile: 'Hồ sơ', infra: 'Hạ tầng'
 };
 const ACTION_LABEL = {
   'user.create': 'Thêm người dùng', 'user.update': 'Sửa người dùng', 'user.delete': 'Xóa người dùng',
@@ -22,7 +22,11 @@ const ACTION_LABEL = {
   'container.start': 'Khởi động container', 'container.stop': 'Dừng container', 'container.restart': 'Khởi động lại container',
   'container.deploy': 'Triển khai container', 'container.remove': 'Xóa container',
   'container.policy': 'Sửa chính sách tự phục hồi', 'container.policy.delete': 'Xóa chính sách tự phục hồi',
-  'terminal.run': 'Chạy lệnh terminal'
+  'terminal.run': 'Chạy lệnh terminal',
+  'backup.create': 'Sao lưu', 'backup.restore': 'Khôi phục database',
+  'healing.start': 'Tự phục hồi: khởi động container', 'healing.restart': 'Tự phục hồi: khởi động lại container', 'healing.give_up': 'Tự phục hồi: bỏ cuộc',
+  'infra.start': 'Bật máy ảo', 'infra.restart': 'Khởi động lại máy ảo', 'infra.redeploy': 'Redeploy máy ảo', 'infra.resize': 'Đổi cỡ máy ảo',
+  'infra.rebuild': 'Dựng lại server', 'infra.reinstall': 'Cài lại container', 'infra.create': 'Tạo server', 'infra.delete': 'Xóa server', 'infra.gpu': 'Chuyển sang máy GPU'
 };
 export const actionLabel = a => ACTION_LABEL[a] || a;
 const TAKE = 50;

@@ -20,9 +20,9 @@ function Rules({ r }) {
     ['Trạng thái', r.enabled ? 'Đang bật' : 'Đang tắt toàn hệ thống'],
     ['Chu kỳ kiểm tra', `${r.intervalSeconds} giây`],
     ['Ngưỡng server', `CPU ${r.cpuThreshold}% · RAM ${r.ramThreshold}% · Disk ${r.diskThreshold}%`],
-    ['Xác nhận vượt ngưỡng', `${r.sustainedCycles} chu kỳ liên tiếp (~${r.sustainedCycles * r.intervalSeconds} giây)`],
-    ['Ngưỡng container', `CPU ${r.containerCpuThreshold}% · RAM ${r.containerRamThreshold}%${r.healOnHighUsage ? ' · tự khởi động lại khi vượt' : ' · chỉ cảnh báo'}`],
-    ['Giới hạn thử', `${r.maxAttempts} lần trong ${r.windowMinutes} phút, chờ ${r.backoffSeconds.join(' / ')} giây giữa các lần`]
+    ['Cảnh báo server', `khi vượt ngưỡng ${r.sustainedCycles} chu kỳ liên tiếp (~${r.sustainedCycles * r.intervalSeconds} giây)`],
+    ['Ngưỡng container', `CPU ${r.containerCpuThreshold}% · RAM ${r.containerRamThreshold}%${r.healOnHighUsage ? ` · tự khởi động lại khi vượt ${r.sustainedCycles + 1} chu kỳ liên tiếp (~${(r.sustainedCycles + 1) * r.intervalSeconds} giây)` : ' · chỉ cảnh báo'}`],
+    ['Giới hạn thử', `${r.maxAttempts} lần trong ${r.windowMinutes} phút, chờ ${[...new Set(r.backoffSeconds)].slice(0, r.maxAttempts).join(' / ')} giây trước mỗi lần`]
   ];
   return (
     <section className="panel" style={{ marginBottom: 18 }}>

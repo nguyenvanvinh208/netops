@@ -41,6 +41,7 @@ builder.Services.Configure<BackupOptions>(builder.Configuration.GetSection("Back
 builder.Services.Configure<RegistryOptions>(builder.Configuration.GetSection("Registry"));
 builder.Services.Configure<InfraOptions>(builder.Configuration.GetSection("Infra"));
 // Binder của .NET NỐI mảng trong appsettings vào mảng mặc định -> thang cỡ máy bị lặp 2 lần. Bỏ trùng, giữ thứ tự.
+builder.Services.PostConfigure<HealingOptions>(o => { if (o.BackoffSeconds.Length == 0) o.BackoffSeconds = new[] { 0, 30, 120 }; });
 builder.Services.PostConfigure<InfraOptions>(o =>
     o.SizeLadder = o.SizeLadder.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));

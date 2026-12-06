@@ -4,13 +4,30 @@ import { useEffect, useState } from 'react';
 import { LuCheck, LuCircleCheck, LuTrash2, LuRefreshCw, LuX } from 'react-icons/lu';
 import { del, get, post } from '../lib/api.js';
 import { useLoad } from '../lib/hooks.js';
-import { fmtDateTime, fmtDuration, relTime } from '../lib/format.js';
+import { fmtDateTime, fmtDuration, relTime, toDate } from '../lib/format.js';
 import DataTable from '../components/DataTable.jsx';
 import { Badge, PageHead, Seg, Skeleton, useConfirm, useToast } from '../components/ui.jsx';
 import { useApp } from '../App.jsx';
 import { ALERT_KIND } from './Analytics.jsx';
 
 const unitOf = k => (['cpu', 'ram', 'disk'].includes(k) ? '%' : '');
+
+/** Log từ server ghi giờ UTC: "[HH:mm:ss] ..." (số đo) hoặc "2026-12-06T14:21:56.123Z ..." (docker). Đổi sang giờ máy người xem. */
+const pad = n => String(n).padStart(2, '0');
+const hms = d => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+function localLine(line, refIso) {
+  const iso = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(\.\d+)?Z\s?/.exec(line);
+  if (iso) { const d = new Date(iso[1] + 'Z'); return isNaN(d) ? line : `[${hms(d)}] ` + line.slice(iso[0].length); }
+  const t = /^\[(\d\d):(\d\d):(\d\d)\]/.exec(line);
+  const ref = toDate(refIso);
+  if (t && ref) {
+    const d = new Date(Date.UTC(ref.getUTCFullYear(), ref.getUTCMonth(), ref.getUTCDate(), +t[1], +t[2], +t[3]));
+    if (d - ref > 12 * 3600000) d.setUTCDate(d.getUTCDate() - 1);          // qua nửa đêm UTC
+    else if (ref - d > 12 * 3600000) d.setUTCDate(d.getUTCDate() + 1);
+    return `[${hms(d)}]` + line.slice(t[0].length);
+  }
+  return line;
+}
 
 function statusOf(a) {
   if (a.status === 'Resolved') return <Badge>Đã đóng</Badge>;
@@ -56,7 +73,7 @@ function AlertDrawer({ id, onClose, onAction }) {
             <div>
               <h3 style={{ marginBottom: 8 }}>{a.container ? 'Log container gần nhất' : 'Số đo quanh thời điểm cảnh báo'}</h3>
               <pre className="mono" style={{ margin: 0, padding: 12, borderRadius: 10, background: 'var(--sunken)', overflow: 'auto', maxHeight: 280, fontSize: 12, whiteSpace: 'pre-wrap' }}>
-                {r.data.logs.length ? r.data.logs.join('\n') : 'Không có dữ liệu.'}
+                {r.data.logs.length ? r.data.logs.map(l => localLine(l, a.createdAt)).join('\n') : 'Không có dữ liệu.'}
               </pre>
             </div>
             {a.status === 'Active' && (
