@@ -351,6 +351,64 @@
                         android:textColor="@color/green"
                         android:text="" />
                 </LinearLayout>
+                <View android:id="@+id/ssh_srv2_div"
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/stroke" />
+                <LinearLayout
+                    android:id="@+id/ssh_srv2_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:divider="@drawable/gap_12"
+                    android:showDividers="middle"
+                    android:orientation="horizontal">
+                    <FrameLayout android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_f_bluea14_r12">
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_server"
+                            android:tint="@color/blue" />
+                    </FrameLayout>
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:divider="@drawable/gap_3"
+                        android:showDividers="middle"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            style="@style/T.Semi"
+                            android:textSize="14sp"
+                            android:textColor="@color/text"
+                            android:id="@+id/ssh_srv2_name"
+                            android:text="Server 3" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            style="@style/T.Reg"
+                            android:textSize="11sp"
+                            android:textColor="@color/muted"
+                            android:id="@+id/ssh_srv2_host"
+                            android:text="—" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/ssh_srv2_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:background="@drawable/bg_f_greena14_r99"
+                        style="@style/T.Semi"
+                        android:textSize="10sp"
+                        android:textColor="@color/green"
+                        android:text="" />
+                </LinearLayout>
             </LinearLayout>
             <LinearLayout
                 android:layout_width="match_parent"

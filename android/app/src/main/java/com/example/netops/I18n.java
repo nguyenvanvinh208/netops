@@ -288,6 +288,7 @@ public final class I18n {
             {"all running", "tất cả đang chạy"},
             {"No issues detected on any server", "Không phát hiện vấn đề trên server nào"},
             {"just now", "vừa xong"},
+            {"Never expires", "Không hết hạn"},
             {"Invalid email", "Email không hợp lệ"},
             {"Couldn't send the code", "Không gửi được mã"},
             {"Enter your email and password", "Nhập email và mật khẩu"},

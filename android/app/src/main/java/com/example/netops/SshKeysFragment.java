@@ -1,5 +1,6 @@
 package com.example.netops;
 
+import android.view.View;
 import android.widget.TextView;
 
 import com.example.netops.net.ApiClient;
@@ -59,13 +60,17 @@ public class SshKeysFragment extends BaseFragment {
 
         String lastCheck = null;
         if (sys != null && sys.servers != null) for (Models.KeyServer s : sys.servers) if (s.lastCheck != null) lastCheck = s.lastCheck;
-        ((TextView) v(R.id.ssh_last)).setText(user ? "—" : lastCheck == null ? "—" : Fmt.ago(lastCheck) + I18n.t(" ago"));
-        ((TextView) v(R.id.ssh_exp)).setText(user && active.expiresAt != null ? Fmt.date(active.expiresAt) : "never");
+        String ago = lastCheck == null ? null : Fmt.ago(lastCheck);
+        ((TextView) v(R.id.ssh_last)).setText(user || ago == null ? "—" : "now".equals(ago) ? I18n.t("just now") : ago + I18n.t(" ago"));
+        ((TextView) v(R.id.ssh_exp)).setText(user && active.expiresAt != null ? Fmt.date(active.expiresAt) : I18n.t("Never expires"));
 
-        // 2 server: quyền truy cập thật = SSH được (đo bởi MonitorWorker)
-        int[] names = {R.id.ssh_srv0_name, R.id.ssh_srv1_name}, hosts = {R.id.ssh_srv0_host, R.id.ssh_srv1_host};
-        int[] chips = {R.id.ssh_srv0_chip, R.id.ssh_srv1_chip};
-        for (int i = 0; i < 2; i++) {
+        // 3 server: quyền truy cập thật = SSH được (đo bởi MonitorWorker). Hàng thứ 3 ẩn nếu chỉ có 2 server.
+        int[] names = {R.id.ssh_srv0_name, R.id.ssh_srv1_name, R.id.ssh_srv2_name}, hosts = {R.id.ssh_srv0_host, R.id.ssh_srv1_host, R.id.ssh_srv2_host};
+        int[] chips = {R.id.ssh_srv0_chip, R.id.ssh_srv1_chip, R.id.ssh_srv2_chip};
+        int count = sys != null && sys.servers != null ? sys.servers.size() : 2;
+        v(R.id.ssh_srv2_row).setVisibility(count >= 3 ? View.VISIBLE : View.GONE);
+        v(R.id.ssh_srv2_div).setVisibility(count >= 3 ? View.VISIBLE : View.GONE);
+        for (int i = 0; i < 3; i++) {
             Models.KeyServer s = sys != null && sys.servers != null && i < sys.servers.size() ? sys.servers.get(i) : null;
             boolean granted = s != null && "GRANTED".equals(s.access);
             if (user) {
