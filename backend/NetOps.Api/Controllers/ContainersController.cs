@@ -135,11 +135,13 @@ namespace NetOps.Api.Controllers
             return Ok(new { lines = await _docker.LogsAsync(serverId, name, tail) });
         }
 
-        // POST: api/Containers/{serverId}/{name}/{action}   (action: start | stop | restart)
+        // POST: api/Containers/{serverId}/{name}/{op}   (op: start | stop | restart)
+        // Lưu ý: KHÔNG đặt tên tham số route là {action}/{controller} vì ASP.NET Core dành riêng 2 tên này -> route không khớp, trả 404
         [Authorize(Roles = "Admin,Operator")]
-        [HttpPost("{serverId:int}/{name}/{action}")]
-        public async Task<IActionResult> Act(int serverId, string name, string action)
+        [HttpPost("{serverId:int}/{name}/{op}")]
+        public async Task<IActionResult> Act(int serverId, string name, string op)
         {
+            var action = (op ?? "").ToLowerInvariant();
             if (!_docker.IsValidServer(serverId))
                 return NotFound(new { message = "Không có server này." });
             if (!DockerManager.Actions.Contains(action))
