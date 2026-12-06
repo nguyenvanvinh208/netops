@@ -117,6 +117,17 @@ namespace NetOps.Api.Services
             return new DbStats(health, lat, version, L(0), (int)L(1), (int)L(2), D(4), L(5), null);
         }
 
+        /// <summary>Lỗi kiểu "database chưa sẵn sàng" – đợi một lúc là hết.</summary>
+        static bool Transient(string err)
+        {
+            var e = (err ?? "").ToLowerInvariant();
+            return e.Contains("msg 904") || e.Contains("msg 922") || e.Contains("msg 926") || e.Contains("msg 942")
+                || e.Contains("being recovered") || e.Contains("cannot be autostarted") || e.Contains("in recovery")
+                || e.Contains("login failed") || e.Contains("login timeout") || e.Contains("not currently available")
+                || e.Contains("is not running") || e.Contains("is restarting") || e.Contains("starting up")
+                || e.Contains("connection refused") || e.Contains("could not connect") || e.Contains("timeout");
+        }
+
         // ---------------- backup ----------------
         /// <summary>Thực hiện backup cho bản ghi r (đã có trong DB, Status=Running). Cập nhật r tại chỗ.</summary>
         public async Task RunBackupAsync(BackupRecord r)
@@ -142,7 +153,17 @@ namespace NetOps.Api.Services
                 cmd = $"mkdir -p {Q(work)} && docker exec {d.Container} pg_dump -U {d.User} -Fc -Z {(r.Compressed ? 6 : 0)} {d.Database} > {Q(tmp)} && stat -c %s {Q(tmp)}";
             }
 
+            // Database vừa khởi động (vd máy chủ vừa bật lại -> lịch backup chạy bù ngay) thường báo lỗi tạm thời:
+            // SQL Server "Msg 904/922 ... cannot be autostarted / is being recovered", "Login failed", container chưa chạy...
+            // -> thử lại tối đa 3 lần, mỗi lần cách 60 giây, rồi mới báo FAILED.
             var res = await _ssh.RunAsync(d.ServerId, cmd, 3600);
+            for (int attempt = 2; !res.Ok && attempt <= 3 && Transient(res.Text); attempt++)
+            {
+                _log.LogWarning("Backup {Key} lỗi tạm thời, thử lại lần {N} sau 60s: {Err}", d.Key, attempt, res.Text);
+                await _ssh.RunAsync(d.ServerId, $"rm -f {Q(tmp)}", 20);
+                await Task.Delay(TimeSpan.FromSeconds(60));
+                res = await _ssh.RunAsync(d.ServerId, cmd, 3600);
+            }
             if (!res.Ok)
             {
                 await _ssh.RunAsync(d.ServerId, $"rm -f {Q(tmp)}", 20);
