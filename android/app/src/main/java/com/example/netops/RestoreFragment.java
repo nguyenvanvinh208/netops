@@ -51,7 +51,9 @@ public class RestoreFragment extends DbBaseFragment {
         ((RingView) v(R.id.rs_ring)).setProgress(Math.min(1f, n / 30f));
         ((TextView) v(R.id.rs_num)).setText(data == null ? "–" : String.valueOf(n));
         ((TextView) v(R.id.rs_sub)).setText(data == null ? "loading…"
-                : "Latest " + (data.latestAt == null ? "never" : Fmt.ago(data.latestAt) + I18n.t(" ago")) + " · Total " + data.totalSize);
+                : (I18n.isEn() ? "Latest " : "Mới nhất ") + (data.latestAt == null ? (I18n.isEn() ? "never" : "chưa có")
+                        : "now".equals(Fmt.ago(data.latestAt)) ? I18n.t("vừa xong") : Fmt.ago(data.latestAt) + I18n.t(" trước"))
+                        + (I18n.isEn() ? " · Total " : " · Tổng ") + data.totalSize);
 
         if (db.restore != null && "Running".equals(db.restore.status))
             ((TextView) v(R.id.rs_sub)).setText(I18n.t("Restoring backup #") + db.restore.backupId + "…");
