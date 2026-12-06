@@ -65,7 +65,6 @@ public class SettingsFragment extends BaseFragment {
         r.pollSeconds = Store.POLL_SECONDS[Store.poll];
         r.notifyEnabled = Store.notif;
         r.darkMode = Store.darkMode;
-        r.biometric = Store.faceId;
         Net.call(f, ApiClient.get().saveSettings(r), (Models.Profile p) -> { if (p != null) Session.profile = p; });
     }
 
@@ -74,7 +73,6 @@ public class SettingsFragment extends BaseFragment {
         r.pollSeconds = Store.POLL_SECONDS[Store.poll];
         r.notifyEnabled = Store.notif;
         r.darkMode = Store.darkMode;
-        r.biometric = Store.faceId;
         Net.call(this, ApiClient.get().saveSettings(r), (Models.Profile p) -> { if (p != null) Session.profile = p; });
     }
 }

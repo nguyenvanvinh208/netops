@@ -137,6 +137,10 @@ public interface ApiService {
     @PUT("api/Profile/settings")
     Call<Models.Profile> saveSettings(@Body Models.SettingsRequest body);
 
+    /** Đổi mật khẩu của chính mình (cần mật khẩu cũ). Body: { oldPassword, newPassword } */
+    @PUT("api/Profile/change-password")
+    Call<AuthModels.Msg> changePassword(@Body java.util.Map<String, String> body);
+
     @GET("health")
     Call<ResponseBody> health();
 

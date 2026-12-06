@@ -12,7 +12,6 @@ public final class Store {
     public static int env = 0;          // 0 Production, 1 Staging, 2 Development
     /** Màn cần mở sau khi đăng nhập xong (bấm vào thông báo khi app chưa chạy), vd "alertdetail" + id. */
     public static volatile String pendingOpen, pendingArg;
-    public static int dashServer = 0;   // 0 All, 1 Server 1, 2 Server 2
     public static int perfRange = 1;    // 0 1H, 1 24H, 2 7D, 3 30D
     public static int contServer = 0;   // 0 All, 1..n server
     public static int dbSel = 0;        // index trong Store.dbs
@@ -21,10 +20,9 @@ public final class Store {
     public static boolean autoHeal = true;
     public static boolean notif = true;
     public static boolean darkMode = true;
-    public static boolean faceId = true;
 
     public static final int[] POLL_SECONDS = {5, 15, 30, 60};
-    public static final String[] ENV_NAMES = {"Production Azure", "Staging AWS", "Development Local"};
+    public static final String[] ENV_NAMES = {"Production Azure", "Staging", "Development"};
 
     // ----- du lieu lay tu API, giu lai de man khac dung ngay khong phai cho -----
     public static List<Models.DbInfo> dbs = new ArrayList<>();

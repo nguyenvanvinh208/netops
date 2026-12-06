@@ -10,6 +10,9 @@ import DataTable from '../components/DataTable.jsx';
 import { Badge, Field, Modal, PageHead, Seg, Skeleton, Switch, useConfirm, useToast } from '../components/ui.jsx';
 import { useApp } from '../App.jsx';
 
+/** Nút / tùy chọn máy GPU. Tắt vì subscription Azure for Students không có hạn mức GPU (đổi thành true nếu có). */
+const SHOW_GPU = false;
+
 const KIND = {
   start: 'Bật máy ảo', restart: 'Khởi động lại', redeploy: 'Chuyển host (redeploy)', deallocate: 'Tắt hẳn',
   resize: 'Đổi cỡ máy', rebuild: 'Dựng lại server', gpu: 'Chuyển sang máy GPU', reinstall: 'Cài lại container',
@@ -133,7 +136,8 @@ function CreateDialog({ status, onClose, onDone }) {
     try { const x = await post('/api/Infra/servers', f); toast(x.message, 'ok'); onDone(); onClose(); }
     catch (ex) { setErr(ex.message); } finally { setBusy(false); }
   };
-  const sizes = [...(status?.sizeLadder || []), ...(status?.gpuSize ? [status.gpuSize] : [])];
+  // máy GPU chỉ hiện khi bật SHOW_GPU (tài khoản Azure for Students không có hạn mức GPU nên tạo sẽ luôn lỗi)
+  const sizes = [...(status?.sizeLadder || []), ...(SHOW_GPU && status?.gpuSize ? [status.gpuSize] : [])];
   return (
     <Modal open onClose={onClose} busy={busy} wide title="Tạo server mới"
       description="NetOps tạo máy ảo Ubuntu trong cùng VNet với Server 1 (chỉ IP riêng), cài Docker bằng cloud-init, gắn SSH key của NetOps rồi tự đưa vào giám sát. Mất khoảng 3–8 phút và bắt đầu tính tiền trên Azure."
@@ -269,7 +273,7 @@ function ServerCard({ s, status, onChanged, onLog }) {
               : <button className="btn btn-sm" disabled={busy || !s.vm} onClick={() => act('restart')}><LuRotateCcw />Khởi động lại</button>}
             <button className="btn btn-sm" disabled={busy || !s.vm} onClick={() => act('redeploy')}><LuMoveRight />Redeploy</button>
             <button className="btn btn-sm" disabled={busy || !s.vm} onClick={() => setDlg('resize')}><LuArrowUpDown />Đổi cỡ</button>
-            {!s.gpu && !s.self && <button className="btn btn-sm" disabled={busy || !s.vm} onClick={() => act('gpu')}><LuCpu />GPU</button>}
+            {SHOW_GPU && !s.gpu && !s.self && <button className="btn btn-sm" disabled={busy || !s.vm} onClick={() => act('gpu')}><LuCpu />GPU</button>}
             {!s.self && s.vm?.power === 'running' && <button className="btn btn-sm" disabled={busy} onClick={() => act('deallocate')}><LuPower />Tắt hẳn</button>}
             {!s.self && <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => act('rebuild')}><LuHammer />Dựng lại</button>}
           </>}

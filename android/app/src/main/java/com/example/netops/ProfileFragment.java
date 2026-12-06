@@ -25,6 +25,7 @@ public class ProfileFragment extends BaseFragment {
         tap(R.id.pf_avatar_box, this::openSheet);
         tap(R.id.pf_link_ssh, () -> nav().go("sshkeys"));
         tap(R.id.pf_link_set, () -> nav().go("settings"));
+        tap(R.id.pf_link_pw, this::openPassword);
         tap(R.id.pf_link_infra, () -> nav().go("infra"));
         // Viewer không xem được hạ tầng (API chỉ cho Admin / Operator)
         v(R.id.pf_link_infra).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
@@ -130,6 +131,111 @@ public class ProfileFragment extends BaseFragment {
         sheet.setOnClickListener(x -> close.run());
         sheet.findViewById(R.id.sh_done).setOnClickListener(x -> { close.run(); saveAvatar(); });
         host.addView(sheet);
+    }
+
+    // ---------------------------------------------------------------- đổi mật khẩu
+    /** Bảng đổi mật khẩu: mật khẩu hiện tại + mới + nhập lại. Đặt sát phía trên để bàn phím không che. */
+    private void openPassword() {
+        final android.widget.FrameLayout host = act().overlayHost();
+        final android.widget.FrameLayout dim = new android.widget.FrameLayout(act());
+        dim.setBackgroundColor(UI.alpha(C.BG, 0.8f));
+        final LinearLayout box = new LinearLayout(act());
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setClickable(true);
+        box.setPadding(UI.dp(20), UI.dp(20), UI.dp(20), UI.dp(20));
+        box.setBackground(UI.rect(C.CARD, C.STROKE, 1, 22));
+        box.addView(label(I18n.t("Change password"), 18, C.TEXT));
+        box.addView(label(I18n.t("At least 8 characters with letters and digits"), 12, C.MUTED));
+        final android.widget.EditText cur = pwField(box, I18n.t("Current password"));
+        final android.widget.EditText nw = pwField(box, I18n.t("New password"));
+        final android.widget.EditText again = pwField(box, I18n.t("Repeat new password"));
+        final TextView err = label("", 12.5f, C.RED);
+        err.setVisibility(View.GONE);
+        box.addView(err);
+
+        LinearLayout btns = new LinearLayout(act());
+        btns.setGravity(android.view.Gravity.END);
+        btns.setPadding(0, UI.dp(16), 0, 0);
+        final TextView cancel = button(I18n.t("Cancel"), C.MUTED);
+        final TextView ok = button(I18n.t("Change password"), C.CYAN);
+        btns.addView(cancel);
+        btns.addView(ok);
+        box.addView(btns);
+
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.TOP);
+        lp.setMargins(UI.dp(16), UI.dp(90), UI.dp(16), 0);
+        dim.addView(box, lp);
+        final Runnable close = () -> {
+            hideKeyboard(cur);
+            if (dim.getParent() != null) host.removeView(dim);
+        };
+        dim.setOnClickListener(x -> close.run());
+        cancel.setOnClickListener(x -> close.run());
+        ok.setOnClickListener(x -> {
+            String a = cur.getText().toString(), b = nw.getText().toString(), c = again.getText().toString();
+            String problem = a.isEmpty() || b.isEmpty() || c.isEmpty() ? I18n.t("Fill in all three fields")
+                    : b.length() < 8 || !b.matches(".*[A-Za-z].*") || !b.matches(".*\\d.*") ? I18n.t("At least 8 characters with letters and digits")
+                    : !b.equals(c) ? I18n.t("The two new passwords don't match")
+                    : b.equals(a) ? I18n.t("New password must differ from the current one") : null;
+            if (problem != null) { err.setText(problem); err.setVisibility(View.VISIBLE); return; }
+            ok.setEnabled(false);
+            java.util.Map<String, String> body = new java.util.HashMap<>();
+            body.put("oldPassword", a);
+            body.put("newPassword", b);
+            Net.call(this, ApiClient.get().changePassword(body), (com.example.netops.net.AuthModels.Msg m) -> {
+                close.run();
+                Store.say(m != null && m.message != null ? m.message : I18n.t("Password changed"));
+            }, (code, msg) -> {                                // vd "Mật khẩu cũ không chính xác."
+                ok.setEnabled(true);
+                err.setText(msg);
+                err.setVisibility(View.VISIBLE);
+            });
+        });
+        host.addView(dim, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        cur.requestFocus();
+        android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) act().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        cur.postDelayed(() -> im.showSoftInput(cur, 0), 150);
+    }
+
+    private TextView label(String s, float sp, int color) {
+        TextView t = new TextView(act());
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setTextColor(color);
+        t.setPadding(0, UI.dp(2), 0, UI.dp(2));
+        return t;
+    }
+
+    private android.widget.EditText pwField(LinearLayout parent, String hint) {
+        android.widget.EditText e = new android.widget.EditText(act());
+        e.setHint(hint);
+        e.setHintTextColor(C.DIM);
+        e.setTextColor(C.TEXT);
+        e.setTextSize(15);
+        e.setSingleLine(true);
+        e.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setPadding(UI.dp(14), UI.dp(12), UI.dp(14), UI.dp(12));
+        e.setBackground(UI.rect(C.FIELD, C.STROKE, 1, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = UI.dp(10);
+        parent.addView(e, lp);
+        return e;
+    }
+
+    private TextView button(String label, int color) {
+        TextView b = label(label, 14, color);
+        b.setPadding(UI.dp(16), UI.dp(10), UI.dp(16), UI.dp(10));
+        b.setBackground(UI.rect(UI.alpha(color, 0.14f), UI.alpha(color, 0.45f), 1, 12));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.leftMargin = UI.dp(8);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private void hideKeyboard(View v) {
+        android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) act().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        if (im != null) im.hideSoftInputFromWindow(v.getWindowToken(), 0);
     }
 
     private void saveAvatar() {
