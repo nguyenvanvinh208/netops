@@ -38,7 +38,7 @@ public class InfraFragment extends BaseFragment {
 
     @Override protected void init() {
         list = v(R.id.inf_list);
-        tap(R.id.inf_refresh, this::load);
+        tap(R.id.inf_refresh, this::manualRefresh);
         v(R.id.inf_add).setVisibility(Session.isAdmin() ? View.VISIBLE : View.GONE);
         tap(R.id.inf_add, this::openCreate);
         listen("infra", p -> load());              // thao tác đổi trạng thái -> tải lại
@@ -47,10 +47,34 @@ public class InfraFragment extends BaseFragment {
         every(15_000, this::load);
     }
 
-    private void load() {
-        Net.call(this, ApiClient.get().infraStatus(), (Models.InfraStatus s) -> { status = s; render(); }, (c, m) -> { error = m; render(); });
-        Net.call(this, ApiClient.get().infraServers(), (List<Models.InfraServer> l) -> { servers = l; error = null; render(); }, (c, m) -> { error = m; render(); });
-        Net.call(this, ApiClient.get().infraActions(40), (List<Models.InfraAction> l) -> { actions = l; render(); }, (c, m) -> { });
+    private void load() { load(null); }
+
+    /** Nút làm mới: xoay biểu tượng trong lúc tải, xong thì báo "Đã cập nhật" (trước đây tải lặng lẽ nên tưởng nút không chạy). */
+    private void manualRefresh() {
+        final View icon = ((ViewGroup) v(R.id.inf_refresh)).getChildAt(0);
+        if (icon.getAnimation() != null) return;                       // đang tải rồi
+        android.view.animation.RotateAnimation spin = new android.view.animation.RotateAnimation(0, 360,
+                android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f, android.view.animation.Animation.RELATIVE_TO_SELF, 0.5f);
+        spin.setDuration(700);
+        spin.setRepeatCount(android.view.animation.Animation.INFINITE);
+        spin.setInterpolator(new android.view.animation.LinearInterpolator());
+        icon.startAnimation(spin);
+        final long started = System.currentTimeMillis();
+        load(ok -> icon.postDelayed(() -> {                                // xoay tối thiểu 0,6 s cho kịp thấy
+            icon.clearAnimation();
+            Store.say(ok ? I18n.t("Đã cập nhật") : I18n.t("Không tải được, thử lại sau"));
+        }, Math.max(0, 600 - (System.currentTimeMillis() - started))));
+    }
+
+    private interface Done { void on(boolean ok); }
+
+    private void load(final Done done) {
+        final int[] left = {3};
+        final boolean[] ok = {true};
+        final Runnable one = () -> { if (--left[0] == 0 && done != null && isAdded()) done.on(ok[0]); };
+        Net.call(this, ApiClient.get().infraStatus(), (Models.InfraStatus s) -> { status = s; render(); one.run(); }, (c, m) -> { error = m; ok[0] = false; render(); one.run(); });
+        Net.call(this, ApiClient.get().infraServers(), (List<Models.InfraServer> l) -> { servers = l; error = null; render(); one.run(); }, (c, m) -> { error = m; ok[0] = false; render(); one.run(); });
+        Net.call(this, ApiClient.get().infraActions(40), (List<Models.InfraAction> l) -> { actions = l; render(); one.run(); }, (c, m) -> one.run());
     }
 
     // ================================================================== vẽ màn hình
@@ -90,30 +114,7 @@ public class InfraFragment extends BaseFragment {
 
         for (Models.InfraServer s : servers) list.addView(serverCard(s));
 
-        // lịch sử thao tác gần đây
-        if (actions != null && !actions.isEmpty()) {
-            LinearLayout c = card(C.STROKE);
-            c.addView(text(I18n.t("Thao tác gần đây"), 16, C.TEXT, true));
-            int n = 0;
-            for (Models.InfraAction a : actions) {
-                if (a.waiting() || n++ >= 8) continue;
-                c.addView(gap(10));
-                LinearLayout r = row();
-                TextView st = text(statusText(a.status), 11, statusColor(a.status), true);
-                UI.pill(st, statusText(a.status), statusColor(a.status));
-                st.setPadding(UI.dp(8), UI.dp(3), UI.dp(8), UI.dp(3));
-                r.addView(st);
-                TextView t = text("  " + a.title + " · " + a.serverName, 13, C.TEXT, false);
-                t.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-                t.setMaxLines(1);
-                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                r.addView(t);
-                r.addView(text(Fmt.ago(a.createdAt), 11, C.DIM, false));
-                c.addView(r);
-                c.addView(text(("auto".equals(a.trigger) ? "Tự động · " : (a.requestedBy + " · ")) + a.reason, 11, C.MUTED, false));
-            }
-            list.addView(c);
-        }
+        // lịch sử thao tác: chỉ xem trên Web Admin (trang Hạ tầng), app giữ gọn cho việc trực sự cố
     }
 
     private View serverCard(final Models.InfraServer s) {
@@ -528,18 +529,4 @@ public class InfraFragment extends BaseFragment {
         return I18n.t("Ứng dụng");
     }
 
-    private static String statusText(String s) {
-        if ("Success".equals(s)) return "Xong";
-        if ("Failed".equals(s)) return "Lỗi";
-        if ("Running".equals(s)) return "Đang chạy";
-        if ("Rejected".equals(s)) return "Từ chối";
-        return I18n.t("Chờ duyệt");
-    }
-
-    private static int statusColor(String s) {
-        if ("Success".equals(s)) return C.GREEN;
-        if ("Failed".equals(s)) return C.RED;
-        if ("Running".equals(s)) return C.CYAN;
-        return C.AMBER;
-    }
 }

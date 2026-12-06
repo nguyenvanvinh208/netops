@@ -289,6 +289,8 @@ public final class I18n {
             {"No issues detected on any server", "Không phát hiện vấn đề trên server nào"},
             {"just now", "vừa xong"},
             {"Never expires", "Không hết hạn"},
+            {"Updated", "Đã cập nhật"},
+            {"Couldn't load, try again later", "Không tải được, thử lại sau"},
             {"Self-healing: off", "Tự sửa: tắt"},
             {"Self-healing: ", "Tự sửa: "},
             {"restart VM", "bật lại máy"},
