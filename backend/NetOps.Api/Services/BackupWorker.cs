@@ -84,7 +84,27 @@ namespace NetOps.Api.Services
             var r = await db.Backups.AsNoTracking().FirstOrDefaultAsync(x => x.Id == job.RecordId);
             if (r == null) return;
             var st = _queue.Restores.GetOrAdd(r.DbKey, _ => new RestoreStatus());
+
+            // Nếu khôi phục CHÍNH database của NetOps thì danh sách backup + lịch backup (lưu trong DB đó)
+            // cũng bị đưa về quá khứ: bản backup làm sau thời điểm đó "biến mất", bản đang chạy kẹt ở Running.
+            // -> chụp lại 2 bảng này trước khi restore và ghi trả sau khi restore xong.
+            var target = _backup.Get(r.DbKey);
+            bool selfDb = target != null && target.Engine != "sqlserver"
+                && string.Equals(target.Database, db.Database.GetDbConnection().Database, StringComparison.OrdinalIgnoreCase);
+            List<BackupRecord> keepBackups = new();
+            List<BackupSchedule> keepSchedules = new();
+            if (selfDb)
+            {
+                keepBackups = await db.Backups.AsNoTracking().ToListAsync();
+                keepSchedules = await db.BackupSchedules.AsNoTracking().ToListAsync();
+            }
+
             var (ok, msg) = await _backup.RestoreAsync(r);
+            if (ok && selfDb)
+            {
+                try { await RestoreCatalog(keepBackups, keepSchedules); }
+                catch (Exception ex) { _log.LogWarning(ex, "Ghi lại danh sách backup sau restore lỗi"); }
+            }
             st.Status = ok ? "Success" : "Failed";
             st.Message = msg;
             st.FinishedAt = DateTime.UtcNow;
@@ -99,6 +119,38 @@ namespace NetOps.Api.Services
             });
             await db2.SaveChangesAsync();
             await _notify.Send("backup", new { type = "restore", id = r.Id, dbKey = r.DbKey, status = st.Status, message = msg });
+        }
+
+        /// <summary>Sau khi restore DB của NetOps: đưa bảng Backups / BackupSchedules về đúng như trước khi restore.</summary>
+        private async Task RestoreCatalog(List<BackupRecord> backups, List<BackupSchedule> schedules)
+        {
+            using var scope = _scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var curB = await db.Backups.ToDictionaryAsync(x => x.Id);
+            foreach (var b in backups)
+            {
+                if (curB.TryGetValue(b.Id, out var e)) db.Entry(e).CurrentValues.SetValues(b);
+                else db.Backups.Add(b);
+            }
+            var keepIds = backups.Select(x => x.Id).ToHashSet();
+            db.Backups.RemoveRange(curB.Values.Where(x => !keepIds.Contains(x.Id)));
+
+            var curS = await db.BackupSchedules.ToDictionaryAsync(x => x.Id);
+            foreach (var sc in schedules)
+            {
+                if (curS.TryGetValue(sc.Id, out var e)) db.Entry(e).CurrentValues.SetValues(sc);
+                else db.BackupSchedules.Add(sc);
+            }
+            await db.SaveChangesAsync();
+
+            // id tự tăng phải chạy tiếp từ id lớn nhất, nếu không bản backup sau sẽ trùng id
+            if (db.Database.IsNpgsql())
+            {
+                await db.Database.ExecuteSqlRawAsync(
+                    "SELECT setval(pg_get_serial_sequence('\"Backups\"','Id'), GREATEST((SELECT COALESCE(MAX(\"Id\"),1) FROM \"Backups\"),1))");
+                await db.Database.ExecuteSqlRawAsync(
+                    "SELECT setval(pg_get_serial_sequence('\"BackupSchedules\"','Id'), GREATEST((SELECT COALESCE(MAX(\"Id\"),1) FROM \"BackupSchedules\"),1))");
+            }
         }
 
         /// <summary>Lần chạy đầu: tạo lịch mặc định hằng ngày 02:00 UTC cho mỗi database.</summary>
