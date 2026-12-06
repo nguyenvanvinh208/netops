@@ -29,12 +29,21 @@ public class ProfileFragment extends BaseFragment {
         // Viewer không xem được hạ tầng (API chỉ cho Admin / Operator)
         v(R.id.pf_link_infra).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
         v(R.id.pf_link_infra_div).setVisibility(Session.canOperate() ? View.VISIBLE : View.GONE);
+        roleRows();
         themeRow();
         langRow();
         tap(R.id.pf_logout, () -> { Session.logout(); nav().replace("login"); });
         if (Session.profile != null) bind(Session.profile);
-        Net.call(this, ApiClient.get().me(), (Models.Profile p) -> { if (p != null) { Session.profile = p; bind(p); } });
+        Net.call(this, ApiClient.get().me(), (Models.Profile p) -> { if (p != null) { Session.profile = p; bind(p); roleRows(); } });
         Net.call(this, ApiClient.get().devices(), (List<Models.Device> list) -> devices(list));
+    }
+
+    /** SSH Keys chỉ dành cho Admin (quyền tối thiểu): ẩn dòng menu và chip quyền với Operator / Viewer. */
+    private void roleRows() {
+        int vis = Session.isAdmin() ? View.VISIBLE : View.GONE;
+        v(R.id.pf_link_ssh).setVisibility(vis);
+        v(R.id.pf_link_ssh_div).setVisibility(vis);
+        v(R.id.pf_perm_ssh).setVisibility(vis);
     }
 
     /** Công tắc sáng / tối. Đổi xong AppCompat dựng lại màn hình với bảng màu mới (vẫn ở trang Hồ sơ). */

@@ -59,7 +59,9 @@ namespace NetOps.Api.Controllers
             createdBy = k.CreatedBy
         };
 
-        // GET api/SshKeys -> key hệ thống + các key đã cấp
+        // GET api/SshKeys -> key hệ thống + các key đã cấp.
+        // Chỉ Admin (quyền tối thiểu): Operator / Viewer không cần biết IP, user SSH, ai đang giữ key.
+        [Authorize(Roles = "Admin")]
         [HttpGet]
         public async Task<IActionResult> List()
         {

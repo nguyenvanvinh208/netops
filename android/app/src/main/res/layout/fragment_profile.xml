@@ -208,7 +208,8 @@
                         android:src="@drawable/ic_chevr"
                         android:tint="@color/muted" />
                 </LinearLayout>
-                <View android:layout_width="match_parent"
+                <View android:id="@+id/pf_link_ssh_div"
+                    android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:background="@color/stroke" />
                 <LinearLayout
@@ -499,6 +500,7 @@
                             android:text="Backup &amp; Restore" />
                     </LinearLayout>
                     <LinearLayout
+                        android:id="@+id/pf_perm_ssh"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:paddingHorizontal="10dp"

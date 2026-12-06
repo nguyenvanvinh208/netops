@@ -42,7 +42,7 @@ namespace NetOps.Api.Controllers
             containers = role == "Viewer" ? "view" : "control",
             database = "view",
             backupRestore = role == "Admin" ? "full" : role == "Operator" ? "backup" : "view",
-            sshKeys = role == "Admin" ? "manage" : "view",
+            sshKeys = role == "Admin" ? "manage" : "none",
             users = role == "Admin" ? "manage" : "none"
         };
 
