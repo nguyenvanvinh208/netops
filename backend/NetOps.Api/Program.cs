@@ -40,6 +40,9 @@ builder.Services.Configure<HealingOptions>(builder.Configuration.GetSection("Hea
 builder.Services.Configure<BackupOptions>(builder.Configuration.GetSection("Backup"));
 builder.Services.Configure<RegistryOptions>(builder.Configuration.GetSection("Registry"));
 builder.Services.Configure<InfraOptions>(builder.Configuration.GetSection("Infra"));
+// Binder của .NET NỐI mảng trong appsettings vào mảng mặc định -> thang cỡ máy bị lặp 2 lần. Bỏ trùng, giữ thứ tự.
+builder.Services.PostConfigure<InfraOptions>(o =>
+    o.SizeLadder = o.SizeLadder.Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
 builder.Services.Configure<TelegramOptions>(builder.Configuration.GetSection("Telegram"));
 
 // Giám sát + điều khiển server qua SSH
