@@ -17,11 +17,12 @@ public final class Data {
         }
     }
     public static final Env[] ENVS = {
-        new Env("Production", "PROD", C.RED, "Azure · Korea Central", "2 / 2", "—", "cloud", C.CYAN),
-        new Env("Staging", "STAGE", C.AMBER, "Azure · Korea Central", "2 / 2", "—", "cloud", C.VIOLET),
-        new Env("Development", "DEV", C.GREEN, "Local · 192.168.1.0/24", "2 / 2", "—", "drive", C.GREEN)
+        new Env("Production", "PROD", C.RED, "Azure · Korea Central", "", "", "cloud", C.CYAN),
+        new Env("Staging", "STAGE", C.AMBER, "Môi trường thử nghiệm · phát triển sau", "", "", "cloud", C.VIOLET),
+        new Env("Development", "DEV", C.GREEN, "Môi trường lập trình · phát triển sau", "", "", "drive", C.GREEN)
     };
-    public static final String[] ENV_SERVERS = {"2 servers", "2 servers", "2 servers"};
+    /** Hiện NetOps chỉ quản lý Production; Staging / Development là hướng phát triển (hiển thị nhưng không chọn được). */
+    public static boolean available(int env) { return env == 0; }
 
     // ---------------------------------------------------------------- container: mau + icon theo ten / image
     public static int tileOf(String name, String image) {

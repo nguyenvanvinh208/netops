@@ -95,7 +95,8 @@
         android:divider="@drawable/gap_8"
         android:showDividers="middle"
         android:orientation="horizontal">
-        <View android:layout_width="8dp"
+        <View android:id="@+id/env_dot"
+            android:layout_width="8dp"
             android:layout_height="8dp"
             android:background="@drawable/bg_oval_f_green" />
         <TextView
@@ -111,6 +112,7 @@
             android:layout_height="wrap_content"
             style="@style/T.Reg"
             android:textSize="13sp"
+            android:id="@+id/env_sep"
             android:textColor="@color/dim"
             android:text="·" />
         <TextView
