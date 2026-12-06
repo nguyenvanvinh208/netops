@@ -142,7 +142,8 @@
                     android:orientation="horizontal">
                     <LinearLayout
                         android:layout_width="0dp"
-                        android:layout_height="57dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="57dp"
                         android:layout_weight="1"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="10dp"
@@ -152,6 +153,8 @@
                         android:orientation="vertical">
                         <TextView
                             android:id="@+id/ad_l0"
+                            android:singleLine="true"
+                            android:ellipsize="end"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             style="@style/T.Reg"
@@ -169,7 +172,8 @@
                     </LinearLayout>
                     <LinearLayout
                         android:layout_width="0dp"
-                        android:layout_height="57dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="57dp"
                         android:layout_weight="1"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="10dp"
@@ -179,6 +183,8 @@
                         android:orientation="vertical">
                         <TextView
                             android:id="@+id/ad_l1"
+                            android:singleLine="true"
+                            android:ellipsize="end"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             style="@style/T.Reg"
@@ -196,7 +202,8 @@
                     </LinearLayout>
                     <LinearLayout
                         android:layout_width="0dp"
-                        android:layout_height="57dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="57dp"
                         android:layout_weight="1"
                         android:paddingHorizontal="12dp"
                         android:paddingVertical="10dp"
@@ -206,6 +213,8 @@
                         android:orientation="vertical">
                         <TextView
                             android:id="@+id/ad_l2"
+                            android:singleLine="true"
+                            android:ellipsize="end"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             style="@style/T.Reg"
@@ -230,6 +239,7 @@
                 style="@style/T.Semi"
                 android:textSize="11sp"
                 android:textColor="@color/muted"
+                android:id="@+id/ad_logs_title"
                 android:text="CRASH LOGS" />
             <LinearLayout
                 android:layout_width="match_parent"
