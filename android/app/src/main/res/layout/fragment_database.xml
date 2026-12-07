@@ -279,14 +279,14 @@
                         style="@style/T.Bold"
                         android:textSize="14sp"
                         android:textColor="@color/text"
-                        android:text="SSH tunnel locked" />
+                        android:text="Runs over SSH" />
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         style="@style/T.Reg"
                         android:textSize="11sp"
                         android:textColor="@color/muted"
-                        android:text="SSH-PRI-KEY · AES-256 · read-guarded"
+                        android:text="pg_dump / BACKUP DATABASE run on the server via SSH key"
                         android:maxLines="1"
                         android:ellipsize="end" />
                 </LinearLayout>
@@ -300,7 +300,7 @@
                     style="@style/T.Semi"
                     android:textSize="11sp"
                     android:textColor="@color/green"
-                    android:text="SECURED" />
+                    android:text="SSH KEY" />
             </LinearLayout>
             <LinearLayout
                 android:layout_width="match_parent"

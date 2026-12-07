@@ -141,6 +141,7 @@
                         style="@style/T.Semi"
                         android:textSize="11sp"
                         android:textColor="@color/green"
+                        android:visibility="gone"
                         android:text="100% VERIFIED" />
                 </LinearLayout>
             </LinearLayout>

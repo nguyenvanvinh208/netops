@@ -238,7 +238,7 @@
                 style="@style/T.Reg"
                 android:textSize="12sp"
                 android:textColor="@color/dim"
-                android:text="End-to-end encrypted  ·  JWT  ·  TLS 1.3" />
+                android:text="HTTPS  ·  JWT" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

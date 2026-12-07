@@ -82,7 +82,7 @@ public class ProfileFragment extends BaseFragment {
         ((TextView) v(R.id.pf_email)).setText(p.email);
         String role = p.role == null ? "Operator" : p.role;
         int rc = "Admin".equals(role) ? C.CYAN : "Operator".equals(role) ? C.VIOLET : C.MUTED;
-        UI.pill((TextView) v(R.id.pf_role), "Admin".equals(role) ? "SUPER ADMIN" : role.toUpperCase(), rc);
+        UI.pill((TextView) v(R.id.pf_role), role.toUpperCase(), rc);
         String rbac = "Admin".equals(role) ? "RBAC: FULL ACCESS" : "Operator".equals(role) ? "RBAC: OPERATE" : "RBAC: READ-ONLY";
         UI.pill((TextView) v(R.id.pf_rbac), rbac, "Viewer".equals(role) ? C.AMBER : C.GREEN);
         ((TextView) v(R.id.hdr_sub)).setText(role + " account");
