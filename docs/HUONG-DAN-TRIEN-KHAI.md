@@ -5,29 +5,21 @@ cảnh báo, auto-healing, quản lý container/image/deploy, live logs, databas
 (Azure Blob), SSH key manager, RBAC + audit log, cài đặt người dùng. App Android đã nối toàn bộ màn hình
 vào API thật (không còn dữ liệu mẫu).
 
-> **Lưu ý:** code được viết khi không có .NET SDK / Android SDK để build thử. Lần build đầu trên máy bạn
-> có thể gặp vài lỗi biên dịch nhỏ (thiếu `using`, sai tên hàm thư viện). Đọc kỹ thông báo lỗi, phần lớn
-> sửa trong 1 dòng.
-
 ---
 
-## 1. Chép code vào repo
+## 1. Lấy code
 
-Giải nén, chép đè 4 mục sau vào repo `netops` của bạn (giữ nguyên `.git`):
-
-```
-backend/   android/   docs/   docker-compose.yml   .env.example
-```
-
-Rồi build thử trên máy:
+Trên mỗi server, lấy code về thư mục `~/netops`:
 
 ```bash
-cd backend/NetOps.Api
-dotnet build                 # phải ra "Build succeeded"
+git clone https://github.com/nguyenvanvinh208/netops.git ~/netops
+cd ~/netops
 ```
 
+Hoặc chép thư mục `Source_Code` trong file nộp lên server rồi đổi tên thành `~/netops`.
+`deploy.sh` chạy được cả khi thư mục không có `.git`.
+
 Android: mở thư mục `android/` bằng Android Studio → Sync Gradle → Build ▸ Make Project.
-Không cần thêm thư viện mới (SignalR viết bằng OkHttp WebSocket có sẵn trong Retrofit).
 
 ## 2. Chuẩn bị Server 2 (database)
 
